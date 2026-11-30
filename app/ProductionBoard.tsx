@@ -1,5 +1,6 @@
 "use client";
 import MoneyText from "./MoneyText";
+import { orderQuoteText } from "./order-quote";
 import NoteDialog from "./notes/NoteDialog";
 import { orderResult, type OrderCosts } from "./order-result";
 import type { OrderPayment } from "./order-follow-up";
@@ -11,7 +12,7 @@ import { poloPieces, poloSurcharge, shirtOrderPrice } from "./order-pricing";
 import { CountUp } from "./MotionValue";
 
 import Image from "next/image";
-import { AlertTriangle, ArrowRight, Camera, Check, ChevronDown, ClipboardList, GripVertical, ImageIcon, CalendarDays, Shirt, MoreHorizontal, PackageOpen, Layers, MessageCircle, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Camera, Check, ChevronDown, ClipboardList, Copy, GripVertical, ImageIcon, CalendarDays, Shirt, MoreHorizontal, PackageOpen, Layers, MessageCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { urgentOrder, dueLabel, dueTone, nextOrderStatus, orderDtfStatus, orderStages, orderStatuses, specialOrderLabels, productionStages, type Order, type OrderStatus } from "./order-model";
@@ -281,13 +282,18 @@ function OrderDetails({ order, busy, edit, remove, move, openChecklist, displayM
   const [costBusy, setCostBusy] = useState(false);
   const [costError, setCostError] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
+  const [manualCopy, setManualCopy] = useState(false);
   const collection = order.orderKind === "collection";
   const next = collection ? undefined : nextOrderStatus(order.status);
   async function copyQuote() {
     try {
-      await navigator.clipboard.writeText([`Orçamento · PSYZON COMPANY`, order.customer, `${order.product} · ${order.quantity} peças`, `Total: ${displayMoney(order.total)}`, order.notes].filter(Boolean).join("\n"));
-      setCopyStatus("Orçamento copiado.");
-    } catch { setCopyStatus("Não foi possível copiar o orçamento."); }
+      await navigator.clipboard.writeText(orderQuoteText(order));
+      setManualCopy(false);
+      setCopyStatus("Orçamento copiado! Agora é só colar no WhatsApp.");
+    } catch {
+      setManualCopy(true);
+      setCopyStatus("Selecione e copie o texto abaixo para enviar no WhatsApp.");
+    }
   }
   const result = orderResult(order, costs, sewingCost);
   const phone = (order.phone ?? "").replace(/\D/g, "");
@@ -313,6 +319,7 @@ function OrderDetails({ order, busy, edit, remove, move, openChecklist, displayM
         <div className="order-details-actions">
           {next && <button className="primary" disabled={busy} onClick={() => move(next)}>{next === "Entregue" ? "Marcar como entregue" : order.status === "Orçamento" ? "Confirmar pedido" : "Avançar etapa"}<ArrowRight size={16} /></button>}
           <button className="secondary" disabled={busy} onClick={edit}><Pencil size={16} /> Editar pedido</button>
+          <button type="button" className="secondary" onClick={() => void copyQuote()}><Copy size={16} /> Copiar orçamento</button>
           {!collection && <button className="secondary" onClick={openChecklist}><ClipboardList size={16} /> Abrir lista</button>}
         </div>
         <dl className="order-details-specs">
@@ -348,11 +355,11 @@ function OrderDetails({ order, busy, edit, remove, move, openChecklist, displayM
         </details>}
         <footer className="order-details-secondary-actions">
           {!collection && !order.photoData && <button className="production-note-link" onClick={edit}><Camera size={16} /> Adicionar foto</button>}
-          {order.status === "Orçamento" && <button className="production-note-link" onClick={() => void copyQuote()}>Copiar orçamento</button>}
           {!collection && order.status === "Pronto" && /^\d{8,15}$/.test(phone) && <a className="production-note-link" href={`https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${order.customer}. Seu pedido da PSYZON está pronto para retirada ou entrega.`)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} /> Avisar cliente</a>}
           <button className="production-note-link" disabled={busy} onClick={remove}><Trash2 size={15} /> Excluir pedido</button>
         </footer>
         {copyStatus && <p role="status">{copyStatus}</p>}
+        {manualCopy && <textarea aria-label="Orçamento para WhatsApp" readOnly rows={12} value={orderQuoteText(order)} onFocus={event => event.currentTarget.select()} style={{ width: "100%", fontSize: "1rem" }} />}
       </section>
     </div>
   </ProductionChecklistWindow>;

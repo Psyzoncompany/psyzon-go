@@ -1,7 +1,7 @@
 "use client";
 import MoneyText from "./MoneyText";
 import { useRef, useState, type FormEvent } from "react";
-import { Ellipsis, Printer, Trash2 } from "lucide-react";
+import { Ellipsis, PackageCheck, Send, Printer, Trash2 } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { Order } from "./order-model";
 import {
@@ -10,7 +10,8 @@ import {
   sewingEntryTotals,
   sewingOrderBalances,
   sewingPerson,
-  sewingPoloPieces,
+  sewingOrderShares,
+  sewingInCustody,
   type SewingLedger,
   type SewingEntry,
 } from "./sewing-model";
@@ -19,6 +20,7 @@ import "./sewing.css";
 import NoteDialog from "./notes/NoteDialog";
 import PdfDownloadButton from "./PdfDownloadButton";
 import SewingOperations from "./SewingOperations";
+import SewingLotDialog from "./SewingLotDialog";
 import type { SewingMovement } from "./sewing-model";
 import type { PdfReport } from "./pdf-report";
 
@@ -33,6 +35,7 @@ export type SewingChange =
   | { type: "assign"; orderId: string; person: string; rate: number | null }
   | { type: "entry"; entry: SewingEntry }
   | { type: "movement"; movement: SewingMovement }
+  | { type: "send-lot"; from: string; poloQuantity: number; movement: SewingMovement }
   | { type: "remove"; id: string }
   | { type: "exclude-order"; orderId: string; excluded: boolean }
   | { type: "hide-order"; orderId: string }
@@ -41,6 +44,7 @@ export type SewingChange =
       type: "pay-order";
       id: string;
       orderId: string;
+      person: string;
       expected: number;
       date: string;
     };
@@ -68,6 +72,7 @@ export default function SewingWorkspace({
   const [year, setYear] = useState("");
   const [month, setMonth] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
+  const [lot, setLot] = useState<{ order: Order; returning: boolean } | null>(null);
   const working = useRef(false);
   const balances = sewingBalances(orders, ledger),
     current = balances.find((item) => item.person === person) || balances[0];
@@ -96,7 +101,7 @@ export default function SewingWorkspace({
   const periodEntries = sewingEntriesForPeriod(ledger.entries, current.person, period);
   const periodTotals = sewingEntryTotals(periodEntries);
   const allPaidInPeriod = ledger.people.length > 1 ? sewingEntryTotals(sewingEntriesForPeriod(ledger.entries, undefined, period)).paid : null;
-  async function run(change: SewingChange) {
+  async function run(change: SewingChange, rethrow = false) {
     if (working.current) return false;
     working.current = true;
     setBusy(true);
@@ -106,6 +111,7 @@ export default function SewingWorkspace({
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Falha ao salvar.");
+      if (rethrow) throw e;
       return false;
     } finally {
       setBusy(false);
@@ -367,12 +373,15 @@ export default function SewingWorkspace({
           </div>
         </header>
         {!visible.length && <p className="sewing-empty">Nenhum pedido nesta seleção.</p>}
-        {visible.map(({ order, cost, paid, offset, remaining, excluded }) => {
+        {visible.map(({ order, quantity, poloQuantity, cost, paid, offset, remaining, excluded }) => {
           const expanded = expandedOrderId === order.id;
           const checklistRate = order.checklistPoloQuantity !== undefined;
           const rate = checklistRate ? null : ledger.rates[order.id] ?? null;
-          const polos = sewingPoloPieces(order);
-          const automaticRate = polos === 0 ? "Automática · R$ 4" : polos === order.quantity ? "Automática · R$ 7" : "Automática · R$ 4 e R$ 7";
+          const polos = poloQuantity;
+          const shares = sewingOrderShares(order, ledger);
+          const custody = sewingInCustody(ledger.movements ?? [], order.id, current.person);
+          const available = Math.max(0, quantity - custody.sent);
+          const automaticRate = polos === 0 ? "Automática · R$ 4" : polos === quantity ? "Automática · R$ 7" : "Automática · R$ 4 e R$ 7";
           const linkedPayments = ledger.entries.filter(entry => entry.orderId === order.id && entry.kind === "payment");
           const lastPayment = linkedPayments.findLast(entry => entry.person === current.person);
           const status = remaining === 0 ? "Quitado" : paid + offset > 0 ? "Pagamento parcial" : "Pendente";
@@ -380,7 +389,9 @@ export default function SewingWorkspace({
             <div key={order.id} className="sewing-linked-row">
               <div className="sewing-linked-name">
                 <b>{order.customer}</b>
-                <small>{order.product} · {order.quantity} {order.quantity === 1 ? "camisa" : "camisas"}</small>
+                <small>{order.product} · {shares.length > 1 ? `${quantity} de ${order.quantity} camisas` : `${quantity} ${quantity === 1 ? "camisa" : "camisas"}`}</small>
+                {(shares.length > 1 || custody.sent > 0) && <span className="sewing-lot-state">{custody.remaining} com {current.person} · {custody.returned} devolvidas · {available} para enviar</span>}
+                {custody.sent > quantity && <small role="status">Quantidade do pedido reduzida. Confira os lotes já enviados.</small>}
               </div>
               <div className="sewing-linked-value">
                 {excluded ? <small>Sem cobrança</small> : <>
@@ -396,21 +407,24 @@ export default function SewingWorkspace({
                       void run({ type: "hide-order", orderId: order.id });
                   }}><Trash2 size={15} /> Remover da lista</button>
                 </> : <>
+                  {available > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => setLot({ order, returning: false })}><Send size={16} /> Enviar lote</button>}
+                  {custody.remaining > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => setLot({ order, returning: true })}><PackageCheck size={16} /> Receber peças</button>}
                   {remaining > 0 && <button type="button" className="primary" disabled={busy} onClick={() => {
                     if (confirm(`Registrar pagamento de ${money(remaining)} da costura de ${order.customer}?`))
-                      void run({ type: "pay-order", id: crypto.randomUUID(), orderId: order.id, expected: remaining, date: today });
+                      void run({ type: "pay-order", id: crypto.randomUUID(), orderId: order.id, person: current.person, expected: remaining, date: today });
                   }}>Marcar como pago</button>}
                   <button type="button" className="secondary sewing-more-actions" aria-expanded={expanded} aria-label={`Ações de costura de ${order.customer}`} onClick={() => setExpandedOrderId(expanded ? "" : order.id)}><Ellipsis size={18} /></button>
                 </>}
               </div>
               {!excluded && expanded && <div className="sewing-linked-details">
-                <label>Costureira<select aria-label={`Costureira de ${order.customer}`} disabled={busy} value={current.person} onChange={event =>
+                {shares.length === 1 && <label>Costureira<select aria-label={`Costureira de ${order.customer}`} disabled={busy} value={current.person} onChange={event =>
                   void run({ type: "assign", orderId: order.id, person: event.target.value, rate })
-                }>{ledger.people.map(name => <option key={name}>{name}</option>)}</select></label>
+                }>{ledger.people.map(name => <option key={name}>{name}</option>)}</select></label>}
                 <label>{checklistRate ? "Tarifa vinculada ao checklist" : "Tarifa"}<select aria-label={`Tipo de costura de ${order.customer}`} disabled={busy || checklistRate} value={rate ?? ""} onChange={event =>
-                  void run({ type: "assign", orderId: order.id, person: current.person, rate: event.target.value === "" ? null : Number(event.target.value) })
+                  void run({ type: "assign", orderId: order.id, person: sewingPerson(ledger, order.id), rate: event.target.value === "" ? null : Number(event.target.value) })
                 }><option value="">{automaticRate}</option><option value={4}>Camisa · R$ 4</option><option value={7}>Polo · R$ 7</option></select></label>
-                <span className="sewing-linked-breakdown">{checklistRate && <><small>{order.quantity - polos} normal · {money(4)} cada</small><small>{polos} polo · {money(7)} cada</small></>}<small>Costura {money(cost)}</small><small>Pago {money(paid)}</small>{offset > 0 && <small>Crédito utilizado {money(offset)}</small>}</span>
+                <span className="sewing-linked-breakdown">{checklistRate && <><small>{quantity - polos} normal · {money(4)} cada</small><small>{polos} polo · {money(7)} cada</small></>}<small>Costura {money(cost)}</small><small>Pago {money(paid)}</small>{offset > 0 && <small>Crédito utilizado {money(offset)}</small>}</span>
+                {shares.length > 1 && <div className="sewing-order-shares" aria-label="Divisão da costura">{shares.map(part => <span key={part.person}><b>{part.person}</b> {part.quantity} camisas</span>)}</div>}
                 {linkedPayments.length === 0 && <button type="button" className="secondary" disabled={busy} onClick={() => {
                   if (confirm("Remover a cobrança de costura deste pedido?"))
                     void run({ type: "exclude-order", orderId: order.id, excluded: true });
@@ -524,8 +538,8 @@ export default function SewingWorkspace({
           {
             title: "Pedidos vinculados · situação atual",
             columns: ["Pedido", "Peças", "Costura", "Pago", "Crédito usado", "Pendente", "Situação"],
-            rows: orderRows.map(({ order, cost, paid, offset, remaining, excluded }) => [
-              `${order.customer}\n${order.product}`, order.quantity, money(cost), money(paid), money(offset), money(remaining),
+            rows: orderRows.map(({ order, quantity, cost, paid, offset, remaining, excluded }) => [
+              `${order.customer}\n${order.product}`, `${quantity} de ${order.quantity}`, money(cost), money(paid), money(offset), money(remaining),
               excluded ? "Sem cobrança" : remaining === 0 ? "Quitado" : paid + offset > 0 ? "Parcial" : "Pendente",
             ]),
           },
@@ -541,6 +555,7 @@ export default function SewingWorkspace({
           },
         ].filter(section => section.rows.length > 0),
       }} />}
+      {lot && <SewingLotDialog orders={orders} order={lot.order} person={current.person} ledger={ledger} returning={lot.returning} today={today} money={money} close={() => setLot(null)} save={async change => { if (await run(change, true)) setLot(null); else throw new Error("Aguarde o registro anterior."); }} />}
     </section>
   );
 }

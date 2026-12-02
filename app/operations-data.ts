@@ -10,7 +10,8 @@ export function operationCosts(orders: Order[], notes: BusinessNote[], customers
   const materials = materialOrdersFromNotes(notes.filter(note => note.materials?.length && note.id !== sewingNoteId && !note.id.startsWith(restockPrefix))
     .map(note => ({ id: note.id, draft: toDraft(note), purchasedIds: note.purchasedMaterialIds })), orders, customers.filter(customer => !customer.archived));
   const ledger = readSewing(notes);
-  const sewing = new Map(ledger.people.flatMap(person => sewingOrderBalances(orders, ledger, person).map(row => [row.order.id, row.cost] as const)));
+  const sewing = new Map<string, number>();
+  for (const person of ledger.people) for (const row of sewingOrderBalances(orders, ledger, person)) sewing.set(row.order.id, (sewing.get(row.order.id) ?? 0) + row.cost);
   for (const id of ledger.hiddenOrderIds ?? []) sewing.set(id, 0);
   return { materials, costs: indexOrderCosts(materials, transactions), sewing, ledger };
 }

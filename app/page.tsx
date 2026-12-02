@@ -33,7 +33,7 @@ import { operationCosts } from "./operations-data";
 import type { PurchaseCostInput } from "./notes/PurchaseCostReview";
 import { toDraft, type NoteMaterial } from "./notes-model";
 import type { SewingChange } from "./SewingWorkspace";
-import { readSewing, sewingBalances, validateSewingMovement, sewingBills, sewingNoteId, sewingOrderBalances, sewingPerson } from "./sewing-model";
+import { readSewing, sewingBalances, validateSewingMovement, sewingBills, sewingNoteId, sewingOrderBalances, sewingPerson, sendSewingLot, mergeSewingShares } from "./sewing-model";
 import { notePhotoOrderId, synchronizedOrderPhotos } from "./order-photo-sync";
 import { synchronizedOrderQuantities } from "./order-quantity-sync";
 import { dtfCanBeQueued, dtfSourceOrderId, indexDtfCustomerLinks, missingProductionDtf } from "./dtf-links";
@@ -751,8 +751,8 @@ export default function HomePage() {
           : [],
       );
       let operation = change;
-      if (change.type === "pay-order" || change.type === "movement" || (change.type === "entry" && change.entry.kind === "offset")) {
-        const operationId = change.type === "entry" ? change.entry.id : change.type === "movement" ? change.movement.id : change.id;
+      if (change.type === "pay-order" || change.type === "movement" || change.type === "send-lot" || (change.type === "entry" && change.entry.kind === "offset")) {
+        const operationId = change.type === "entry" ? change.entry.id : change.type === "movement" || change.type === "send-lot" ? change.movement.id : change.id;
         if (ledger.entries.some(entry => entry.id === operationId) || ledger.movements?.some(item => item.id === operationId)) return;
         // Read the source documents in the same transaction as the settlement.
         const [orderSnapshots, noteSnapshots] = await Promise.all([
@@ -785,7 +785,9 @@ export default function HomePage() {
           latestNotes,
           customers,
         );
-        if (change.type === "movement") {
+        if (change.type === "send-lot") {
+          Object.assign(ledger, sendSewingLot(ledger, effective, change, calendarDate));
+        } else if (change.type === "movement") {
           const movement = change.movement;
           validateSewingMovement(ledger, effective, movement, calendarDate);
           ledger.movements = [...(ledger.movements ?? []), movement];
@@ -793,7 +795,8 @@ export default function HomePage() {
           const balance = sewingBalances(effective, ledger).find(item => item.person === change.entry.person);
           if (!balance || change.entry.amount > balance.printCredit || change.entry.amount > balance.balance) throw new Error("O crédito ou a dívida mudou. Confira o valor disponível.");
         } else {
-          const person = sewingPerson(ledger, change.orderId);
+          const person = change.person;
+          if (!ledger.people.includes(person)) throw new Error("Costureira indisponível.");
           const row = sewingOrderBalances(effective, ledger, person).find(
             (row) => row.order.id === change.orderId,
           );
@@ -840,6 +843,8 @@ export default function HomePage() {
           ledger.defaultPerson = name;
         for (const [id, person] of Object.entries(ledger.assignments))
           if (person === from) ledger.assignments[id] = name;
+        for (const [id, shares] of Object.entries(ledger.allocations ?? {}))
+          ledger.allocations![id] = mergeSewingShares(shares, from, name);
         for (const movement of ledger.movements ?? []) if (movement.person === from) movement.person = name;
         for (const entry of ledger.entries)
           if (entry.person === from) {
@@ -882,6 +887,11 @@ export default function HomePage() {
           (operation.rate !== null && ![4, 7].includes(operation.rate))
         )
           throw new Error("Costureira ou tarifa inválida.");
+        if (sewingPerson(ledger, operation.orderId) !== operation.person && (
+          ledger.allocations?.[operation.orderId]?.length ||
+          ledger.movements?.some(item => item.orderId === operation.orderId) ||
+          ledger.entries.some(item => item.orderId === operation.orderId && item.kind !== "print")
+        )) throw new Error("Este pedido já tem lotes ou acertos. Use Enviar lote para distribuir as peças disponíveis.");
         ledger.assignments[operation.orderId] = operation.person;
         if (operation.rate === null) delete ledger.rates[operation.orderId];
         else ledger.rates[operation.orderId] = operation.rate;

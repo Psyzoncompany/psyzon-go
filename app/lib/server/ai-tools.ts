@@ -263,7 +263,7 @@ const getSewingSummary: ToolDefinition = {
           paidInPeriodFormatted: formatMoney(totals.paid),
           printCreditInPeriodFormatted: formatMoney(totals.printCredit),
           orders: sewingOrderBalances(orders, ledger, row.person).slice(0, 15).map(item => ({
-            customer: item.order.customer, product: item.order.product, pieces: item.order.quantity,
+            customer: item.order.customer, product: item.order.product, pieces: item.quantity, totalOrderPieces: item.order.quantity,
             costFormatted: formatMoney(item.cost), pendingFormatted: formatMoney(item.remaining),
           })),
           recentEntries: entries.slice(0, 8)

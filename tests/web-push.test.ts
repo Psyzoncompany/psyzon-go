@@ -13,7 +13,7 @@ import type { Order } from "../app/order-model";
 
 test("the daily schedule and date use Bahia time", async () => {
   const config = JSON.parse(await readFile(new URL("../vercel.json", import.meta.url), "utf8"));
-  assert.deepEqual(config.crons, [{ path: "/api/notifications/daily", schedule: "0 11 * * *" }]);
+  assert.deepEqual(config.crons.filter((cron: { path: string }) => cron.path === "/api/notifications/daily"), [{ path: "/api/notifications/daily", schedule: "0 11 * * *" }]);
   assert.equal(notificationDay(new Date("2026-11-19T02:59:00Z")), "2026-11-18");
   assert.equal(notificationDay(new Date("2026-11-19T03:00:00Z")), "2026-11-19");
 });

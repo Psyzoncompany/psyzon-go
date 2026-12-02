@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import NoteDialog from "./notes/NoteDialog";
-import { sewingInCustody, sewingPerson, type SewingLedger } from "./sewing-model";
+import { sewingInCustody, sewingOrderShares, type SewingLedger } from "./sewing-model";
 import type { SewingChange } from "./SewingWorkspace";
 import type { Order } from "./order-model";
 import { localDateValue } from "./finance-model";
@@ -12,8 +12,11 @@ export default function SewingOperations({ person, ledger, orders, credit, balan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [orderId, setOrderId] = useState(orders[0]?.id ?? "");
+  const [movementKind, setMovementKind] = useState<"sent" | "returned">("sent");
   const movements = ledger.movements ?? [];
-  const eligibleOrders = orders.filter(order => sewingPerson(ledger, order.id) === person || sewingInCustody(movements, order.id, person).remaining > 0);
+  const eligibleOrders = orders.filter(order => sewingOrderShares(order, ledger).some(part => part.person === person) || sewingInCustody(movements, order.id, person).remaining > 0);
+  const selectedOrder = eligibleOrders.find(order => order.id === orderId);
+  const selectedShare = selectedOrder && sewingOrderShares(selectedOrder, ledger).find(part => part.person === person);
   const custody = [...new Set(movements.filter(item => item.person === person).map(item => item.orderId))].map(id => ({
     id, order: orders.find(order => order.id === id),
     ...sewingInCustody(movements, id, person),
@@ -28,7 +31,9 @@ export default function SewingOperations({ person, ledger, orders, credit, balan
       if (dialog === "credit") {
         await save({ type: "entry", entry: { id: crypto.randomUUID(), person, kind: "offset", quantity: 0, amount: Number(data.get("amount")), date: String(data.get("date")), name: String(data.get("name") || "Acerto de crédito") } });
       } else {
-        await save({ type: "movement", movement: { id: crypto.randomUUID(), person, orderId, kind: data.get("kind") === "returned" ? "returned" : "sent", quantity: Number(data.get("quantity")), date: String(data.get("date")), deadline: String(data.get("deadline") || "") } });
+        const movement = { id: crypto.randomUUID(), person, orderId, kind: movementKind, quantity: Number(data.get("quantity")), date: String(data.get("date")), ...(movementKind === "sent" && data.get("deadline") ? { deadline: String(data.get("deadline")) } : {}) };
+        const poloQuantity = selectedShare?.poloQuantity === selectedShare?.quantity ? movement.quantity : Number(data.get("poloQuantity") || 0);
+        await save(movementKind === "returned" ? { type: "movement", movement } : { type: "send-lot", from: person, poloQuantity, movement });
       }
       setDialog(null);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha ao salvar."); }
@@ -37,7 +42,7 @@ export default function SewingOperations({ person, ledger, orders, credit, balan
   return <section className="panel operations-panel">
     <header><h2>Acertos e peças com {person}</h2><div className="operations-actions">
       <button className="secondary" disabled={credit <= 0 || balance <= 0} onClick={() => { setError(""); setDialog("credit"); }}>Usar crédito</button>
-      <button className="secondary" disabled={!eligibleOrders.length} onClick={() => { setError(""); setOrderId(eligibleOrders[0]?.id ?? ""); setDialog("pieces"); }}>Registrar envio / retorno</button>
+      <button className="secondary" disabled={!eligibleOrders.length} onClick={() => { setError(""); setMovementKind("sent"); setOrderId(eligibleOrders[0]?.id ?? ""); setDialog("pieces"); }}>Registrar envio / retorno</button>
     </div></header>
     {custody.length ? <ul className="operations-list">{custody.map(row => <li key={row.id}>
       <span><b>{row.order?.customer ?? "Pedido removido"}</b><small>{row.sent} enviadas · {row.returned} recebidas{row.deadline && row.remaining > 0 ? " · Prazo " + row.deadline.split("-").reverse().join("/") : ""}</small></span>
@@ -54,9 +59,10 @@ export default function SewingOperations({ person, ledger, orders, credit, balan
           <label>Referência<input name="name" maxLength={160} placeholder="Acerto combinado com a costureira" /></label>
         </> : <>
           <label>Pedido<select value={orderId} onChange={event => setOrderId(event.target.value)}>{eligibleOrders.map(order => <option key={order.id} value={order.id}>{order.customer} · {order.product}</option>)}</select></label>
-          <label>Movimento<select name="kind"><option value="sent">Enviar peças</option><option value="returned">Receber peças</option></select></label>
+          <label>Movimento<select name="kind" value={movementKind} onChange={event => setMovementKind(event.target.value as typeof movementKind)}><option value="sent">Enviar peças</option><option value="returned">Receber peças</option></select></label>
           <label>Quantidade<input name="quantity" type="number" min="1" step="1" required /></label>
-          <label>Prazo combinado<input name="deadline" type="date" /></label>
+          {movementKind === "sent" && !!selectedShare?.poloQuantity && selectedShare.poloQuantity !== selectedShare.quantity && <label>Golas polo neste lote<input name="poloQuantity" type="number" min="0" max={selectedShare.poloQuantity} step="1" required /></label>}
+          {movementKind === "sent" && <label>Prazo combinado<input name="deadline" type="date" /></label>}
         </>}
         <label>Data<input name="date" type="date" max={localDateValue()} defaultValue={localDateValue()} required /></label>
         {error && <p className="form-error" role="alert">{error}</p>}

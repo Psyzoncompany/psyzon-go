@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Check, ChevronRight, Plus, Printer, Sparkles, TriangleAlert, X } from "lucide-react";
+import { Camera, Check, ChevronRight, Copy, Plus, Printer, Sparkles, TriangleAlert, X } from "lucide-react";
 import { getAuth } from "firebase/auth";
 import Modal from "./Modal";
 import { makeId } from "./notes-model";
@@ -15,13 +15,17 @@ import PdfDownloadButton from "./PdfDownloadButton";
 import OrderPhotoField from "./OrderPhotoField";
 import { parseProductionOrder, productionCollar, productionCollarLabels, sampleProductionOrder, sortProductionRows, validateProductionChecklist, type ProductionChecklist as Checklist, type ProductionCollar, type ProductionRow } from "./production-checklist";
 import { defaultProductionColor, productionColorFromNotes, productionColorFromProduct, productionColorInk, validProductionColor } from "./production-theme";
+import { productionWhatsAppText } from "./production-whatsapp";
 
 export default function ProductionChecklist({ value, title, source, photoData, linkedPhotoData, linkedProduct, linkedDeadline, manualColor, onColorChange, onPhotoChange, onChange }: { value?: Checklist | null; title: string; source: string; photoData?: string; linkedPhotoData?: string; linkedProduct?: string; linkedDeadline?: string; manualColor?: string; onColorChange: (color: string) => void; onPhotoChange: (photo: string) => void | Promise<void>; onChange: (value: Checklist | null) => void }) {
-  const [modal, setModal] = useState<"import" | "piece" | "setup" | "warnings" | null>(null);
+  const [modal, setModal] = useState<"import" | "piece" | "setup" | "warnings" | "copy" | null>(null);
   const [raw, setRaw] = useState(source);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copyNotice, setCopyNotice] = useState("");
+  const [manualCopy, setManualCopy] = useState("");
   const modalId = useId();
   const printRoot = useRef<HTMLDivElement>(null);
   const rows = value ? sortProductionRows(value.rows) : [];
@@ -63,6 +67,17 @@ export default function ProductionChecklist({ value, title, source, photoData, l
     finally { setBusy(false); }
   };
   const openImport = () => { setRaw(source); setError(""); setModal("import"); };
+  const copyList = async () => {
+    if (!value || copying) return;
+    const text = productionWhatsAppText(value, { title, deadline: linkedDeadline });
+    setCopying(true); setCopyNotice("");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyNotice("Lista copiada para colar no WhatsApp.");
+    } catch {
+      setManualCopy(text); setModal("copy");
+    } finally { setCopying(false); }
+  };
 
   return <section className="production-checklist" aria-label="Checklist de produção">
     <div className="checklist-toolbar">
@@ -72,6 +87,7 @@ export default function ProductionChecklist({ value, title, source, photoData, l
       </div>
       <div className="checklist-output">
         {value ? <>
+          <button className="secondary" type="button" disabled={copying || !rows.length} onClick={() => void copyList()}><Copy size={16} aria-hidden="true" />{copying ? "Copiando…" : "Copiar lista para WhatsApp"}</button>
           <PdfDownloadButton disabled={photoBusy} generate={async () => {
             const root = printRoot.current;
             if (!root) throw new Error("Checklist indisponível");
@@ -81,6 +97,7 @@ export default function ProductionChecklist({ value, title, source, photoData, l
         </> : <button className="primary" type="button" aria-haspopup="dialog" onClick={openImport}>Colar pedido</button>}
       </div>
     </div>
+    {copyNotice && <p className="checklist-copy-notice" role="status">{copyNotice}</p>}
     <div className="checklist-controls">
       <button className="checklist-reference" type="button" aria-haspopup="dialog" onClick={() => setModal("setup")}>
         <span className="checklist-thumbnail" aria-hidden="true">{productPhoto
@@ -109,6 +126,10 @@ export default function ProductionChecklist({ value, title, source, photoData, l
       <div className="checklist-footer"><button className="secondary" type="button" onClick={() => { if (window.confirm("Remover o checklist desta anotação?")) onChange(null); }}>Remover checklist</button></div>
       {typeof document !== "undefined" && createPortal(<div ref={printRoot} className="production-print-root" style={theme} aria-hidden="true"><ProductionSheets checklist={value} photoData={productPhoto} /></div>, document.body)}
     </>}
+    {modal === "copy" && <Modal titleId={modalId} busy={false} compact close={() => setModal(null)}>
+      <header><h2 id={modalId}>Copiar lista para WhatsApp</h2><button type="button" aria-label="Fechar cópia da lista" onClick={() => setModal(null)}><X size={20} /></button></header>
+      <div className="checklist-copy-manual"><p>Selecione e copie o texto abaixo.</p><textarea aria-label="Lista para WhatsApp" data-initial-focus readOnly value={manualCopy} onFocus={event => event.currentTarget.select()} rows={14} /><button type="button" className="primary" onClick={() => setModal(null)}>Concluir</button></div>
+    </Modal>}
     {modal === "setup" && <Modal titleId={modalId} busy={photoBusy} compact close={() => setModal(null)}>
       <header><h2 id={modalId}>Dados e foto</h2><button type="button" disabled={photoBusy} onClick={() => setModal(null)} aria-label="Fechar"><X size={20} /></button></header>
       <div className="checklist-setup">

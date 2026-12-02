@@ -7,6 +7,7 @@ import { parseProductionOrder, productionPages, productionSummary, sampleProduct
 import { organizeProductionWithAI } from "../app/lib/server/production-organizer";
 import type { ProviderCandidate } from "../app/lib/server/ai-agent";
 import { productionColorFromNotes, productionColorFromProduct, productionColorInk } from "../app/production-theme";
+import { productionWhatsAppText } from "../app/production-whatsapp";
 
 test("JERFESSON has 16 shirts, eight per model, with one unnamed shirt", () => {
   const checklist = parseProductionOrder(sampleProductionOrder);
@@ -17,6 +18,36 @@ test("JERFESSON has 16 shirts, eight per model, with one unnamed shirt", () => {
   assert.deepEqual(productionSummary(checklist.rows), [{ size: "P", quantity: 7 }, { size: "M", quantity: 4 }, { size: "G", quantity: 3 }, { size: "GG", quantity: 2 }]);
   assert.deepEqual(checklist.warnings, []);
   assert.ok(checklist.rows.some((row) => row.name === "João Vítor"));
+});
+
+test("WhatsApp list keeps all pieces, collar exceptions and separate models without changing the checklist", () => {
+  const checklist = { ...parseProductionOrder(sampleProductionOrder), client: "Fernanda", deadline: "2026-12-17", defaultCollar: "polo" as const, notes: "PV, gola e punho com listras." };
+  checklist.rows[0] = { ...checklist.rows[0], done: true, collar: "common" };
+  const before = JSON.stringify(checklist);
+  const text = productionWhatsAppText(checklist);
+  assert.match(text, /^\*LISTA DE CAMISAS\*\n\*Fernanda\*\nEntrega: 17\/12\/2026\nPadrão: Gola polo/);
+  assert.match(text, /• Enzo · Gola normal/);
+  assert.match(text, /• João Vítor/);
+  assert.match(text, /\*FEMININA\*/);
+  assert.match(text, /• 1 peça sem nome/);
+  assert.match(text, /\*RESUMO POR TAMANHO\*\nP: 7\nM: 4\nG: 3\nGG: 2/);
+  assert.match(text, /\*TOTAL: 16 peças\*/);
+  assert.ok(text.endsWith("*OBSERVAÇÕES*\nPV, gola e punho com listras."));
+  assert.equal(JSON.stringify(checklist), before);
+});
+
+test("WhatsApp export includes pending sizes and groups anonymous pieces by their actual collar", () => {
+  const checklist = parseProductionOrder("P\n3 unidades sem nome\nM\nAna\nA confirmar\nGerciane");
+  checklist.rows[0].collar = "common";
+  checklist.rows[1].collar = "polo";
+  const text = productionWhatsAppText(checklist, { title: "Pedido da Fernanda", deadline: "2026-12-17" });
+  assert.match(text, /\*Pedido da Fernanda\*/);
+  assert.match(text, /• 1 peça sem nome · Gola normal/);
+  assert.match(text, /• 1 peça sem nome · Gola polo/);
+  assert.match(text, /• 1 peça sem nome\n/);
+  assert.match(text, /Tamanho Pendente · 1 peça/);
+  assert.match(text, /• Gerciane/);
+  assert.match(text, /\*TOTAL: 5 peças\*/);
 });
 
 test("quantity size codes identify models and preserve the number of physical shirts", () => {

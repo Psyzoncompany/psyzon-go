@@ -18,6 +18,10 @@
   .checklist-piece-count h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
   .checklist-toolbar .checklist-piece-count span { font-size: 12px; }
   .checklist-output { justify-content: flex-end; }
+  .checklist-copy-notice { margin: 0 0 12px; color: var(--blue); font-size: 12px; }
+  .checklist-copy-manual { display: grid; gap: 12px; padding-block: 16px; }
+  .checklist-copy-manual p { margin: 0; color: var(--muted); font-size: 13px; }
+  .checklist-copy-manual textarea { min-width: 0; width: 100%; min-height: 240px; max-height: 50dvh; resize: vertical; padding: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 12px; font: inherit; line-height: 1.5; }
   .checklist-controls { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
   .checklist-reference { display: flex; align-items: center; gap: 9px; flex: 1 1 0%; min-width: 0; min-height: 48px; padding: 6px 10px 6px 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); text-align: left; cursor: pointer; }
   .checklist-reference:hover { background: var(--card-subtle); }

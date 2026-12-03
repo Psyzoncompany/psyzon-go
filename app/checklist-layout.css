@@ -1,21 +1,21 @@
 /* Production editing uses the workspace width; paper reports keep their own layout. */
 @media screen {
-  .an-document-header { display: contents; }
-  .an-production-mode .an-document-header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding-bottom: 18px; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
-  .an-production-mode .an-document-header .an-title { flex: 1 1 240px; width: auto; min-width: 0; }
-  .an-production-mode .an-document-header .an-properties { margin: 0; gap: 8px; }
-  .an-production-mode .an-document-header .an-editor-modes { margin: 0; flex-wrap: wrap; }
-  :root[data-ui-theme] .an-production-mode .an-document-header .an-editor-modes { gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--card-subtle); }
-  :root[data-ui-theme] .an-production-mode .an-editor-modes button { min-height: 34px; padding: 7px 10px; border: 0; background: transparent; box-shadow: none; font-size: 12px; font-weight: 500; }
-  :root[data-ui-theme] .an-production-mode .an-editor-modes button[aria-pressed="true"] { background: var(--card); color: var(--blue); box-shadow: 0 1px 3px color-mix(in srgb,var(--text) 10%,transparent); font-weight: 650; }
-  .an-production-mode .an-document-header .action-menu-content .an-properties { padding: 6px; margin: 0; }
+  .apple-notes .an-document-header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding-bottom: 18px; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .apple-notes .an-document-header .an-title { flex: 1 1 240px; width: auto; min-width: 0; }
+  .apple-notes .an-document-header .an-properties { margin: 0; gap: 8px; }
+  .apple-notes .an-document-header .an-editor-modes { margin: 0; flex-wrap: wrap; }
+  :root[data-ui-theme] .apple-notes .an-document-header .an-editor-modes { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--card-subtle); }
+  :root[data-ui-theme] .apple-notes .an-editor-modes button { min-height: 34px; padding: 7px 10px; border: 0; background: transparent; box-shadow: none; font-size: 12px; font-weight: 500; }
+  :root[data-ui-theme] .apple-notes .an-editor-modes button[aria-pressed="true"] { background: var(--card); color: var(--blue); box-shadow: 0 1px 3px color-mix(in srgb,var(--text) 10%,transparent); font-weight: 650; }
+  .apple-notes .an-document-header .action-menu-content .an-properties { padding: 6px; margin: 0; }
   .an-detail-date { margin: 8px 6px 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
   .production-checklist-window .apple-notes .an-document-header { display: none; }
-  .app-shell .apple-notes.an-production-mode .an-document {
+  .app-shell .apple-notes .an-document {
     width: 100%; max-width: none; padding: 20px clamp(16px, 2vw, 32px) 28px;
   }
   .an-production-mode .an-document-date { display: none; }
-  .an-production-mode .an-title { font-size: clamp(26px, 2.4vw, 34px); }
+  .apple-notes .an-title { font-size: clamp(26px, 2.4vw, 34px); }
+  .apple-notes:not(.an-production-mode) .an-format-toolbar { border-top: 0; margin-bottom: 16px; padding-block: 6px; }
   .an-production-mode .an-properties { margin-block: 12px 16px; }
   .an-production-mode .an-editor-modes { margin-bottom: 12px; }
   .production-checklist { container-type: inline-size; min-width: 0; }
@@ -103,9 +103,9 @@
   .checklist-row-check, .production-checklist .checklist-table td:last-child button { min-height: 40px; }
 }
 @media (max-width: 420px) {
-  .an-production-mode .an-document-header .an-title { flex-basis: 100%; }
-  :root[data-ui-theme] .an-production-mode .an-document-header .an-editor-modes { display: flex; flex: 1; }
-  :root[data-ui-theme] .an-production-mode .an-editor-modes button { flex: 1; padding-inline: 6px; min-height: 40px; }
-  .an-production-mode .an-document-header > .action-menu > summary { padding-inline: 9px; min-height: 44px; }
+  .apple-notes .an-document-header .an-title { flex-basis: 100%; }
+  :root[data-ui-theme] .apple-notes .an-document-header .an-editor-modes { flex: 1; }
+  :root[data-ui-theme] .apple-notes .an-editor-modes button { flex: 1; padding-inline: 6px; min-height: 40px; }
+  .apple-notes .an-document-header > .action-menu > summary { padding-inline: 9px; min-height: 44px; }
   .checklist-setup .checklist-meta { grid-template-columns: minmax(0, 1fr); }
 }

@@ -212,6 +212,12 @@
 
 .sewing-report-preview { padding: 16px 20px; }
 .sewing-report-preview p { margin: 8px 0 0; white-space: pre-line; }
+.sewing-report-preview textarea { width: 100%; margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--card-subtle); font: inherit; }
+.sewing-copy-notice { margin: 8px 0; color: var(--blue); font-size: 13px; }
+.sewing-orders-header .sewing-filters { margin-left: auto; }
+.sewing-orders-header > .action-menu { margin-inline-start: auto; }
+.panel.sewing-linked-orders { position: relative; overflow: visible; }
+.sewing-linked-orders:has(.action-menu[open]) { z-index: 2; }
 .sewing-print-report { display: none; }
 
 @media print {

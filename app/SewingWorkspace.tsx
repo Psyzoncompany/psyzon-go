@@ -1,7 +1,8 @@
 "use client";
 import MoneyText from "./MoneyText";
-import { useRef, useState, type FormEvent } from "react";
-import { Ellipsis, PackageCheck, Send, Printer, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Copy, Ellipsis, PackageCheck, Send, Printer, Share2, Trash2 } from "lucide-react";
+import ActionMenu from "./ActionMenu";
 import { createPortal } from "react-dom";
 import type { Order } from "./order-model";
 import {
@@ -17,6 +18,7 @@ import {
 } from "./sewing-model";
 import { CountUp } from "./MotionValue";
 import "./sewing.css";
+import "./notes/notes.css";
 import NoteDialog from "./notes/NoteDialog";
 import PdfDownloadButton from "./PdfDownloadButton";
 import SewingOperations from "./SewingOperations";
@@ -71,7 +73,9 @@ export default function SewingWorkspace({
   const [expandedOrderId, setExpandedOrderId] = useState("");
   const [year, setYear] = useState("");
   const [month, setMonth] = useState("");
-  const [reportOpen, setReportOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState<"linked" | "statement" | null>(null);
+  const [copyNotice, setCopyNotice] = useState("");
+  const [manualCopy, setManualCopy] = useState("");
   const [lot, setLot] = useState<{ order: Order; returning: boolean } | null>(null);
   const working = useRef(false);
   const balances = sewingBalances(orders, ledger),
@@ -101,6 +105,17 @@ export default function SewingWorkspace({
   const periodEntries = sewingEntriesForPeriod(ledger.entries, current.person, period);
   const periodTotals = sewingEntryTotals(periodEntries);
   const allPaidInPeriod = ledger.people.length > 1 ? sewingEntryTotals(sewingEntriesForPeriod(ledger.entries, undefined, period)).paid : null;
+  const linkedReport: PdfReport = {
+    title: "Pedidos de costura", filename: `costura-${current.person}-${filter}-${today}`,
+    subtitle: `${current.person} · ${{pending:"Pendentes",paid:"Quitados",excluded:"Sem cobrança",all:"Todos"}[filter] ?? filter}${search.trim() ? ` · Busca: ${search.trim()}` : ""}`,
+    text: `${visible.length} pedidos · ${visible.reduce((total,row)=>total+row.quantity,0)} peças\nA pagar nesta seleção: ${money(visible.reduce((total,row)=>total+(row.excluded?0:row.remaining),0))}`,
+    sections: [{title:"Pedidos vinculados",columns:["Cliente / pedido","Peças","Costura","Pago","Crédito usado","A pagar","Situação"],rows:visible.map(({order,quantity,cost,paid,offset,remaining,excluded})=>[`${order.customer}\n${order.product}`,quantity,money(cost),money(paid),money(offset),money(excluded?0:remaining),excluded?"Sem cobrança":remaining===0?"Quitado":paid+offset>0?"Parcial":"Pendente"])}],
+  };
+  async function copyReport(report: PdfReport) {
+    const text=sewingReportText(report);
+    try { await navigator.clipboard.writeText(text);setCopyNotice("Lista copiada."); }
+    catch { setManualCopy(text); }
+  }
   async function run(change: SewingChange, rethrow = false) {
     if (working.current) return false;
     working.current = true;
@@ -371,7 +386,13 @@ export default function SewingWorkspace({
               <option value="all">Todos</option>
             </select>
           </div>
+          <ActionMenu label="Compartilhar" icon={<Share2 size={16} aria-hidden="true" />}>
+            <button type="button" disabled={!visible.length} onClick={() => void copyReport(linkedReport)}><Copy size={16} aria-hidden="true" />Copiar lista</button>
+            <PdfDownloadButton disabled={!visible.length} report={linkedReport} />
+            <button type="button" disabled={!visible.length} onClick={() => setReportOpen("linked")}><Printer size={16} aria-hidden="true" />Imprimir PDF</button>
+          </ActionMenu>
         </header>
+        {copyNotice && <p role="status" className="sewing-copy-notice">{copyNotice}</p>}
         {!visible.length && <p className="sewing-empty">Nenhum pedido nesta seleção.</p>}
         {visible.map(({ order, quantity, poloQuantity, cost, paid, offset, remaining, excluded }) => {
           const expanded = expandedOrderId === order.id;
@@ -449,7 +470,7 @@ export default function SewingWorkspace({
               <option value="">Todos os meses</option>
               {months.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>}
-            <button type="button" className="secondary" onClick={() => setReportOpen(true)}><Printer size={16} /> PDF de costura</button>
+            <button type="button" className="secondary" onClick={() => setReportOpen("statement")}><Printer size={16} /> PDF de costura</button>
           </div>
         </header>
         <dl className="sewing-period-totals">
@@ -524,7 +545,8 @@ export default function SewingWorkspace({
             </div>
           ))}
       </section>
-      {reportOpen && <SewingReport close={() => setReportOpen(false)} report={{
+      {manualCopy && <NoteDialog title="Copiar lista de costura" close={() => setManualCopy("")}><div className="sewing-report-preview"><p>Selecione e copie o texto abaixo.</p><textarea aria-label="Lista de costura para copiar" readOnly rows={14} value={manualCopy} onFocus={event => event.currentTarget.select()} /></div></NoteDialog>}
+      {reportOpen && <SewingReport autoPrint={reportOpen === "linked"} close={() => setReportOpen(null)} report={reportOpen === "linked" ? linkedReport : {
         title: "Extrato de costura",
         filename: `costura-${current.person}-${period || today}`,
         subtitle: `${current.person} · ${periodLabel}`,
@@ -560,13 +582,22 @@ export default function SewingWorkspace({
   );
 }
 
-function SewingReport({ report, close }: { report: PdfReport; close: () => void }) {
-  return <NoteDialog title="Extrato de costura" close={close}>
+function sewingReportText(report: PdfReport) {
+  return ["PSYZON GO",report.title,report.subtitle,report.text,...(report.sections ?? []).flatMap(section=>[section.title,...section.rows.map(row=>row.map((cell,index)=>`${section.columns[index]}: ${String(cell).replace(/\n/g," · ")}`).join("\n")),""])].filter(Boolean).join("\n\n");
+}
+function SewingReport({ report, close, autoPrint = false }: { report: PdfReport; close: () => void; autoPrint?: boolean }) {
+  const [copyText,setCopyText]=useState("");
+  const [notice,setNotice]=useState("");
+  useEffect(()=>{if(autoPrint){const frame=requestAnimationFrame(()=>window.print());return()=>cancelAnimationFrame(frame);}},[autoPrint]);
+  return <NoteDialog title={report.title} close={close}>
     <div className="sewing-report-preview">
       <strong>{report.subtitle}</strong>
       <p>{report.text}</p>
+      {notice && <p role="status">{notice}</p>}
+      {copyText && <textarea aria-label="Texto do extrato para copiar" readOnly rows={10} value={copyText} onFocus={event=>event.currentTarget.select()} />}
     </div>
     <footer className="an-export-actions">
+      <button type="button" className="secondary" onClick={async()=>{const text=sewingReportText(report);try{await navigator.clipboard.writeText(text);setNotice("Extrato copiado.");}catch{setCopyText(text);}}}><Copy size={16} />Copiar</button>
       <PdfDownloadButton report={report} />
       <button type="button" className="an-primary" onClick={() => window.print()}><Printer size={16} /> Imprimir</button>
     </footer>

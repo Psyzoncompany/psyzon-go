@@ -1,0 +1,33 @@
+@media screen {
+  :root[data-ui-theme] input:is([type="date"],[type="month"]) { border-radius: 12px; padding-inline-end: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23838d9c' stroke-width='1.8'%3E%3Crect x='3' y='5' width='18' height='16' rx='3'/%3E%3Cpath d='M7 3v4m10-4v4M3 11h18'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
+  input:is([type="date"],[type="month"])::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
+  :root[data-ui-theme] input[type="number"]:not([readonly]) { padding-inline-end: 38px; appearance: textfield; -moz-appearance: textfield; }
+  input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  :root .themed-calendar,:root .themed-number-stepper { position: fixed; inset: auto; margin: 0; box-sizing: border-box; border: 1px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text); font: 14px/1.4 system-ui,sans-serif; z-index: 2147483000; }
+  :root .themed-calendar { padding: 12px; overflow: auto; box-shadow: var(--shadow); }
+  .themed-calendar-header { display: grid; grid-template-columns: 30px minmax(0,1fr) 80px 30px; align-items: center; gap: 4px; margin-bottom: 12px; }
+  :root .themed-calendar button { display: grid; place-items: center; padding: 0; min-width: 0; min-height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--text); cursor: pointer; font: inherit; }
+  :root .themed-calendar-header > button { font-size: 24px; }
+  :root .themed-calendar-header :is(select,input) { width: 100%; min-width: 0; min-height: 36px; padding: 5px; border: 1px solid var(--border); border-radius: 9px; background-color: var(--card-subtle); color: var(--text); font: inherit; font-size: 13px; }
+  :root .themed-calendar-header input[type="number"][aria-label] { padding-inline-end: 5px; }
+  .themed-calendar-weekdays,.themed-calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; }
+  .themed-calendar-grid[data-mode="month"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .themed-calendar-grid > [role="row"] { display: contents; }
+  .themed-calendar-header[data-mode="month"] input { grid-column: 2/4; }
+  .themed-calendar-weekdays { margin-bottom: 5px; color: var(--muted); text-align: center; font-size: 11px; }
+  :root .themed-calendar button[data-outside="true"] { color: var(--muted); }
+  :root .themed-calendar button[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--blue); }
+  :root .themed-calendar button[aria-selected="true"] { background: var(--blue); color: var(--card); }
+  :root .themed-calendar button:not(:disabled):hover { background: var(--blue-soft); color: var(--blue); }
+  :root .themed-calendar button:disabled { opacity: .3; cursor: default; }
+  :root .themed-calendar button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .themed-calendar-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+  :root .themed-calendar-footer button { padding-inline: 10px; color: var(--blue); }
+  :root .themed-number-stepper { display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; padding: 1px; border-radius: 8px; overflow: hidden; background: var(--card-subtle); }
+  :root .themed-number-stepper button { display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; margin: 0; overflow: hidden; border: 0; border-radius: 5px; background: transparent; color: var(--blue); font: 15px/1 system-ui,sans-serif; cursor: pointer; }
+  .themed-number-stepper button > svg { display: block; width: 12px; height: 8px; pointer-events: none; }
+  :root .themed-number-stepper button:hover { background: var(--blue-soft); }
+  :root .themed-number-stepper button:disabled { opacity: .3; cursor: default; }
+}
+@media screen and (pointer:coarse) { :root[data-ui-theme] input[type="number"]:not([readonly]) { padding-inline-end: 76px; } :root .themed-number-stepper { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; } }
+@media print { .themed-calendar,.themed-number-stepper { display: none !important; } }

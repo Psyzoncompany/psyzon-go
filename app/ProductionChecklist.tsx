@@ -3,7 +3,8 @@
 import Image from "next/image";
 import { useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Check, ChevronRight, Copy, Plus, Printer, Sparkles, TriangleAlert, X } from "lucide-react";
+import { Camera, Check, ChevronRight, Copy, Plus, Printer, Share2, Sparkles, TriangleAlert, X } from "lucide-react";
+import ActionMenu from "./ActionMenu";
 import { getAuth } from "firebase/auth";
 import Modal from "./Modal";
 import { makeId } from "./notes-model";
@@ -83,10 +84,14 @@ export default function ProductionChecklist({ value, title, source, photoData, l
     <div className="checklist-toolbar">
       <div className="checklist-piece-count">
         <h2>{value ? `${rows.length} ${rows.length === 1 ? "peça" : "peças"}` : "Lista de peças"}</h2>
-        {value && <span>{checkedCount} {checkedCount === 1 ? "conferida" : "conferidas"}</span>}
+        {value && <span>{checkedCount} de {rows.length} {checkedCount === 1 ? "conferida" : "conferidas"}</span>}
+        {value && rows.length > 0 && <progress className="checklist-progress" aria-label="Peças conferidas" value={checkedCount} max={rows.length} />}
       </div>
       <div className="checklist-output">
         {value ? <>
+          {warningCount > 0 && <button className="checklist-warning-button" type="button" aria-haspopup="dialog" onClick={() => setModal("warnings")}><TriangleAlert size={15} aria-hidden="true" />{warningCount} {warningCount === 1 ? "aviso" : "avisos"}</button>}
+          <button className="primary" type="button" aria-haspopup="dialog" disabled={rows.length >= 500} onClick={() => setModal("piece")}><Plus size={16} aria-hidden="true" /> Adicionar peça</button>
+          <ActionMenu label="Compartilhar" icon={<Share2 size={16} aria-hidden="true" />}>
           <button className="secondary" type="button" disabled={copying || !rows.length} onClick={() => void copyList()}><Copy size={16} aria-hidden="true" />{copying ? "Copiando…" : "Copiar lista para WhatsApp"}</button>
           <PdfDownloadButton disabled={photoBusy} generate={async () => {
             const root = printRoot.current;
@@ -94,6 +99,7 @@ export default function ProductionChecklist({ value, title, source, photoData, l
             await (await import("./production-download")).downloadProduction(root, value.client || title);
           }} />
           <button className="primary" type="button" disabled={photoBusy} onClick={() => void print()}><Printer size={16} aria-hidden="true" /> Imprimir A4</button>
+          </ActionMenu>
         </> : <button className="primary" type="button" aria-haspopup="dialog" onClick={openImport}>Colar pedido</button>}
       </div>
     </div>
@@ -104,21 +110,11 @@ export default function ProductionChecklist({ value, title, source, photoData, l
           ? <Image src={productPhoto} alt="" width={40} height={40} unoptimized />
           : <Camera size={18} />}</span>
         <span className="checklist-reference-copy">
-          <span><b>Dados e foto</b>{deadline && <small>Entrega {deadline.split("-").reverse().join("/")}</small>}</span>
+          <span><b>Dados e foto</b><small>{[deadline ? `Entrega ${deadline.split("-").reverse().join("/")}` : "Definir entrega", value?.defaultCollar ? productionCollarLabels[value.defaultCollar] : "Gola a definir"].join(" · ")}</small></span>
           {observations && <small className="checklist-observation-preview">{observations}</small>}
         </span>
         <ChevronRight size={16} aria-hidden="true" />
       </button>
-      {value && <div className="checklist-list-actions">
-        <select className="checklist-default-collar" aria-label="Gola padrão do checklist" value={value.defaultCollar ?? ""} onChange={event => onChange({ ...value, defaultCollar: productionCollar(event.target.value) })}>
-          <option value="">{value.defaultCollar ? "Sem gola padrão" : "Definir gola padrão"}</option>
-          <option value="polo">Padrão · Gola polo</option>
-          <option value="common">Padrão · Gola normal</option>
-        </select>
-        {warningCount > 0 && <button className="checklist-warning-button" type="button" aria-haspopup="dialog" onClick={() => setModal("warnings")}><TriangleAlert size={15} aria-hidden="true" />{warningCount} {warningCount === 1 ? "aviso" : "avisos"}</button>}
-        <button className="secondary" type="button" aria-haspopup="dialog" onClick={openImport}>Colar outra lista</button>
-        <button className="secondary" type="button" aria-haspopup="dialog" disabled={rows.length >= 500} onClick={() => setModal("piece")}><Plus size={15} aria-hidden="true" /> Adicionar peça</button>
-      </div>}
     </div>
     {error && modal !== "import" && <p className="form-error" role="alert">{error}</p>}
     {value && <>
@@ -138,6 +134,9 @@ export default function ProductionChecklist({ value, title, source, photoData, l
             <label>Cliente / pedido<input value={value.client} maxLength={120} onChange={event => onChange({ ...value, client: event.target.value })} /></label>
             <label>Entrega<input type="date" value={value.deadline} onChange={event => onChange({ ...value, deadline: event.target.value })} /></label>
           </div>
+          <label>Gola padrão<select className="checklist-default-collar" aria-label="Gola padrão do checklist" value={value.defaultCollar ?? ""} onChange={event => onChange({ ...value, defaultCollar: productionCollar(event.target.value) })}>
+            <option value="">Sem gola padrão</option><option value="polo">Gola polo</option><option value="common">Gola normal</option>
+          </select></label>
           <label className="checklist-observations">Atenção na produção<textarea value={value.notes} maxLength={4000} rows={4} onChange={event => onChange({ ...value, notes: event.target.value })} placeholder="Cor, tecido, estampa, medidas especiais…" /></label>
           <div className="checklist-theme">
             <label>Cor da camisa no PDF<input type="color" value={color} onChange={event => onColorChange(event.target.value)} /></label>
@@ -150,7 +149,7 @@ export default function ProductionChecklist({ value, title, source, photoData, l
           {linkedPhotoData && linkedPhotoData !== productPhoto && <button className="secondary" type="button" disabled={photoBusy} onClick={() => onPhotoChange(linkedPhotoData)}>Usar foto do pedido vinculado</button>}
         </div>
       </div>
-      <div className="checklist-dialog-actions"><button className="primary" type="button" disabled={photoBusy} onClick={() => setModal(null)}>Concluir</button></div>
+      <div className="checklist-dialog-actions">{value && <button className="secondary" type="button" disabled={photoBusy} onClick={openImport}>Colar outra lista</button>}<button className="primary" type="button" disabled={photoBusy} onClick={() => setModal(null)}>Concluir</button></div>
     </Modal>}
     {modal === "warnings" && value && <Modal titleId={modalId} busy={false} compact close={() => setModal(null)}>
       <header><h2 id={modalId}>Avisos da lista</h2><button type="button" onClick={() => setModal(null)} aria-label="Fechar"><X size={20} /></button></header>

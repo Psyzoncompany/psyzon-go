@@ -1,0 +1,12 @@
+@media screen {
+  .action-menu { position: relative; flex: none; }
+  .action-menu[open] { z-index: 40; }
+  .action-menu > summary { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 8px 12px; list-style: none; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--card); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .action-menu > summary::-webkit-details-marker { display: none; }
+  .action-menu > summary:hover { background: var(--card-subtle); }
+  .action-menu > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .action-menu-content { position: absolute; right: 0; top: calc(100% + 8px); min-width: 240px; max-width: min(340px,calc(100vw - 32px)); padding: 8px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+  :root[data-ui-theme] .action-menu-content > button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; min-height: 44px; padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text); box-shadow: none; font-size: 13px; text-align: left; }
+  :root[data-ui-theme] .action-menu-content > button:hover { background: var(--blue-soft); color: var(--blue); }
+  .action-menu-content > .form-error { display: block; padding: 8px; }
+}

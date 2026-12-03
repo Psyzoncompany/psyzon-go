@@ -15,6 +15,7 @@ import { documentPrefix, type BusinessNote } from "../app/notes-model";
 import type { Order } from "../app/order-model";
 import { suggestedShirtPrice } from "../app/order-pricing";
 import { sewingBalances, readSewing, sewingOrderBalances, sewingBills } from "../app/sewing-model";
+import { productionOrderDefaults } from "../app/production-order-defaults";
 test("custom child prices preserve the default discount and support free items", () => {
   assert.equal(shirtTotal(45, 17, 3), 750);
   assert.equal(shirtTotal(45, 17, 3, 35), 735);
@@ -214,6 +215,21 @@ test("V neck checklist pieces use the normal sewing rate and keep only actual po
   const [effective] = synchronizedOrderQuantities([{ ...order, quantity: 3, childQuantity: 0, unitPrice: 45 }], [{ ...linked, content: documentPrefix + JSON.stringify(document) }], []);
   assert.equal(effective.checklistPoloQuantity, 1);
   assert.equal(sewingBills([effective], readSewing([]))[0].amount, 15);
+});
+
+test("automatic Kanban collar changes use the same defaults in sewing calculations and preserve per-piece exceptions", () => {
+  const source = { ...order, quantity: 3, childQuantity: 0, unitPrice: 45, shirtType: "v" as const };
+  const linked = note(Array(3).fill("M"));
+  const document = JSON.parse(linked.content.slice(documentPrefix.length));
+  document.productionChecklist = productionOrderDefaults(document.productionChecklist, source);
+  document.productionChecklist.rows[0].collar = "common";
+  const saved = { ...linked, content: documentPrefix + JSON.stringify(document) };
+  const initial = synchronizedOrderQuantities([source], [saved], []);
+  assert.equal(initial[0].checklistPoloQuantity, 0);
+  assert.equal(sewingBills(initial, readSewing([]))[0].amount, 12);
+  const changed = synchronizedOrderQuantities([{ ...source, shirtType: "polo" }], [saved], []);
+  assert.equal(changed[0].checklistPoloQuantity, 2);
+  assert.equal(sewingBills(changed, readSewing([]))[0].amount, 18);
 });
 
 test("repair fees stay manual and collection orders affect receivables without adding sewing costs", async () => {

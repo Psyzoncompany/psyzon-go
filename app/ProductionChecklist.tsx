@@ -17,8 +17,10 @@ import OrderPhotoField from "./OrderPhotoField";
 import { parseProductionOrder, productionCollar, productionCollarLabels, sampleProductionOrder, sortProductionRows, validateProductionChecklist, type ProductionChecklist as Checklist, type ProductionCollar, type ProductionRow } from "./production-checklist";
 import { defaultProductionColor, productionColorFromNotes, productionColorFromProduct, productionColorInk, validProductionColor } from "./production-theme";
 import { productionWhatsAppText } from "./production-whatsapp";
+import { productionOrderDefaults, type ProductionOrderSource } from "./production-order-defaults";
 
-export default function ProductionChecklist({ value, title, source, photoData, linkedPhotoData, linkedProduct, linkedDeadline, manualColor, onColorChange, onPhotoChange, onChange }: { value?: Checklist | null; title: string; source: string; photoData?: string; linkedPhotoData?: string; linkedProduct?: string; linkedDeadline?: string; manualColor?: string; onColorChange: (color: string) => void; onPhotoChange: (photo: string) => void | Promise<void>; onChange: (value: Checklist | null) => void }) {
+export default function ProductionChecklist({ value: storedValue, title, source, photoData, linkedPhotoData, linkedProduct, linkedDeadline, linkedOrder, manualColor, onColorChange, onPhotoChange, onChange }: { value?: Checklist | null; title: string; source: string; photoData?: string; linkedPhotoData?: string; linkedProduct?: string; linkedDeadline?: string; linkedOrder?: ProductionOrderSource; manualColor?: string; onColorChange: (color: string) => void; onPhotoChange: (photo: string) => void | Promise<void>; onChange: (value: Checklist | null) => void }) {
+  const value = storedValue ? productionOrderDefaults(storedValue, linkedOrder) : storedValue;
   const [modal, setModal] = useState<"import" | "piece" | "setup" | "warnings" | "copy" | null>(null);
   const [raw, setRaw] = useState(source);
   const [busy, setBusy] = useState(false);
@@ -62,7 +64,7 @@ export default function ProductionChecklist({ value, title, source, photoData, l
       if (importedColor && !productionColorFromNotes(result.notes)) {
         result.notes = [`Cor da camisa: ${importedColor.label}`, result.notes].filter(Boolean).join("\n").slice(0, 4000);
       }
-      onChange({ ...result, defaultCollar: value?.defaultCollar, client: result.client || value?.client || title, deadline: result.deadline || value?.deadline || linkedDeadline || "" });
+      onChange(productionOrderDefaults({ ...result, defaultCollar: value?.defaultCollar, ...(value?.orderDefaults ? { orderDefaults: value.orderDefaults } : {}), client: result.client || value?.client || linkedOrder?.customer || title, deadline: result.deadline || value?.deadline || linkedDeadline || "" }, linkedOrder));
       setModal(null);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível organizar a lista."); }
     finally { setBusy(false); }

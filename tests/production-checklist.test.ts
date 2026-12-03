@@ -8,6 +8,7 @@ import { organizeProductionWithAI } from "../app/lib/server/production-organizer
 import type { ProviderCandidate } from "../app/lib/server/ai-agent";
 import { productionColorFromNotes, productionColorFromProduct, productionColorInk } from "../app/production-theme";
 import { productionWhatsAppText } from "../app/production-whatsapp";
+import { productionOrderDefaults } from "../app/production-order-defaults";
 
 test("JERFESSON has 16 shirts, eight per model, with one unnamed shirt", () => {
   const checklist = parseProductionOrder(sampleProductionOrder);
@@ -374,6 +375,30 @@ test("V neck is preserved by import, AI validation, defaults, PDF and WhatsApp e
   const ai = await organizeProductionWithAI(source, [candidate(parsed)]);
   assert.equal(ai.rows.find(row => row.name === "Ana")?.collar, "v");
   assert.equal(ai.rows.find(row => row.name === "Bia")?.collar, "v");
+});
+
+test("linked Kanban data replaces old placeholders, follows later changes and preserves explicit piece exceptions", () => {
+  const original = { ...parseProductionOrder("Ana — P — Gola normal\nBia — M"), client: "Nova anotação", deadline: "", defaultCollar: "common" as const };
+  const order = { id: "linked", customer: "Fernanda", product: "Camisas", dueDate: "2026-12-20", shirtType: "v" as const };
+  const first = productionOrderDefaults(original, order);
+  assert.equal(first.client, "Fernanda");
+  assert.equal(first.deadline, "2026-12-20");
+  assert.equal(first.defaultCollar, "v");
+  assert.equal(first.rows[0].collar, "common");
+  assert.equal(original.client, "Nova anotação");
+  const saved = validateProductionChecklist(JSON.parse(JSON.stringify(first)));
+  assert.deepEqual(saved.orderDefaults, first.orderDefaults);
+  const updated = productionOrderDefaults(saved, { ...order, customer: "Fernanda Silva", dueDate: "2026-12-24", shirtType: "polo" });
+  assert.equal(updated.client, "Fernanda Silva");
+  assert.equal(updated.deadline, "2026-12-24");
+  assert.equal(updated.defaultCollar, "polo");
+  assert.equal(updated.rows[0].collar, "common");
+  const custom = productionOrderDefaults({ ...saved, client: "Lista da equipe", deadline: "2026-12-18", defaultCollar: "common" }, { ...order, customer: "Outro nome", dueDate: "2026-12-30", shirtType: "polo" });
+  assert.equal(custom.client, "Lista da equipe");
+  assert.equal(custom.deadline, "2026-12-18");
+  assert.equal(custom.defaultCollar, "common");
+  assert.equal(productionOrderDefaults(saved, { ...order, shirtType: "mixed" }).defaultCollar, undefined);
+  assert.equal(productionOrderDefaults(original), original);
 });
 
 

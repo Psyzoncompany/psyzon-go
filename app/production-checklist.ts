@@ -3,7 +3,7 @@ import { productionHeadingSize, productionSizeHeadingPattern as sizeHeadingPatte
 export const productionCollarLabels = { common: "Gola normal", polo: "Gola polo", v: "Gola V" } as const;
 export type ProductionCollar = keyof typeof productionCollarLabels;
 export type ProductionRow = { id: string; model: string; size: string; name: string; done: boolean; collar?: ProductionCollar };
-export type ProductionChecklist = { client: string; deadline: string; notes: string; rows: ProductionRow[]; warnings: string[]; defaultCollar?: ProductionCollar };
+export type ProductionChecklist = { client: string; deadline: string; notes: string; rows: ProductionRow[]; warnings: string[]; defaultCollar?: ProductionCollar; orderDefaults?: { orderId: string; client: string; deadline: string; collar?: ProductionCollar } };
 export const productionCollar = (value: unknown): ProductionCollar | undefined => value === "common" || value === "polo" || value === "v" ? value : undefined;
 
 const sizeCollator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
@@ -179,7 +179,9 @@ export function validateProductionChecklist(value: unknown): ProductionChecklist
   if (!Array.isArray(data.rows) || data.rows.length < 1 || data.rows.length > 500) throw new Error("A lista deve ter entre 1 e 500 peças.");
   const string = (input: unknown, max: number) => { if (typeof input !== "string" || input.length > max) throw new Error("O checklist contém um campo inválido."); return input.trim(); };
   const defaultCollar = productionCollar(data.defaultCollar);
-  return { ...(defaultCollar ? { defaultCollar } : {}), client: string(data.client ?? "", 120), deadline: string(data.deadline ?? "", 10), notes: string(data.notes ?? "", 4000), warnings: Array.isArray(data.warnings) ? data.warnings.slice(0, 30).map((warning) => string(warning, 300)) : [], rows: sortProductionRows(data.rows.map((value, index): ProductionRow => { if (!value || typeof value !== "object") throw new Error("Peça inválida."); const row = value as Record<string, unknown>; const collar = productionCollar(row.collar); return { id: `piece-${index + 1}`, model: string(row.model, 80), size: string(row.size, 40), name: string(row.name, 160) || "Sem nome", done: row.done === true, ...(collar ? { collar } : {}) }; })) };
+  const source = data.orderDefaults && typeof data.orderDefaults === "object" ? data.orderDefaults as Record<string, unknown> : undefined;
+  const orderDefaults = source && typeof source.orderId === "string" && source.orderId.length <= 160 && typeof source.client === "string" && source.client.length <= 120 && typeof source.deadline === "string" && source.deadline.length <= 10 ? { orderId: source.orderId, client: source.client, deadline: source.deadline, ...(productionCollar(source.collar) ? { collar: productionCollar(source.collar) } : {}) } : undefined;
+  return { ...(orderDefaults ? { orderDefaults } : {}), ...(defaultCollar ? { defaultCollar } : {}), client: string(data.client ?? "", 120), deadline: string(data.deadline ?? "", 10), notes: string(data.notes ?? "", 4000), warnings: Array.isArray(data.warnings) ? data.warnings.slice(0, 30).map((warning) => string(warning, 300)) : [], rows: sortProductionRows(data.rows.map((value, index): ProductionRow => { if (!value || typeof value !== "object") throw new Error("Peça inválida."); const row = value as Record<string, unknown>; const collar = productionCollar(row.collar); return { id: `piece-${index + 1}`, model: string(row.model, 80), size: string(row.size, 40), name: string(row.name, 160) || "Sem nome", done: row.done === true, ...(collar ? { collar } : {}) }; })) };
 }
 
 export function productionSummary(rows: ProductionRow[]) {

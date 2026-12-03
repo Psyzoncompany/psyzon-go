@@ -3,6 +3,7 @@ import { notePhotoOrderId } from "./order-photo-sync";
 import type { Customer } from "./finance-model";
 import type { Order } from "./order-model";
 import { validateProductionChecklist, type ProductionChecklist } from "./production-checklist";
+import { productionOrderDefaults } from "./production-order-defaults";
 import {
   isChildShirt,
   poloPieces,
@@ -29,9 +30,10 @@ export function synchronizedOrderQuantities(
     selected.add(orderId);
     if (!document.productionChecklist.rows?.length) continue;
     try {
-      const checklist = validateProductionChecklist(
+      const validated = validateProductionChecklist(
         document.productionChecklist,
       );
+      const checklist = validated.orderDefaults ? productionOrderDefaults(validated, orders.find(order => order.id === orderId)) : validated;
       const rows = checklist.rows;
       counts.set(orderId, rows.length);
       children.set(orderId, rows.filter(isChildShirt).length);

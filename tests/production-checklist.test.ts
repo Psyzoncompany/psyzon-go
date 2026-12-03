@@ -397,6 +397,7 @@ test("linked Kanban data replaces old placeholders, follows later changes and pr
   assert.equal(custom.client, "Lista da equipe");
   assert.equal(custom.deadline, "2026-12-18");
   assert.equal(custom.defaultCollar, "common");
+  assert.equal(productionOrderDefaults({ ...saved, defaultCollar: undefined }, { ...order, shirtType: "polo" }).defaultCollar, undefined);
   assert.equal(productionOrderDefaults(saved, { ...order, shirtType: "mixed" }).defaultCollar, undefined);
   assert.equal(productionOrderDefaults(original), original);
 });

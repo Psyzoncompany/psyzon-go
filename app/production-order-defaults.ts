@@ -9,7 +9,7 @@ export function productionOrderDefaults(checklist: ProductionChecklist, order?: 
   const collar: ProductionCollar | undefined = order.shirtType === "mixed" ? undefined : order.shirtType === "polo" ? "polo" : order.shirtType === "v" ? "v" : !order.shirtType && /\bpolo\b/i.test(order.product) ? "polo" : !order.shirtType && /gola\s+(?:em\s+)?v\b/i.test(order.product) ? "v" : "common";
   const automaticClient = !previous || !checklist.client.trim() || /^(nova anota[çc][ãa]o|sem t[íi]tulo)$/i.test(checklist.client.trim()) || checklist.client === previous.client;
   const automaticDate = !previous || !checklist.deadline || checklist.deadline === previous.deadline;
-  const automaticCollar = (!previous && !!order.shirtType) || !checklist.defaultCollar || checklist.defaultCollar === previous?.collar;
+  const automaticCollar = previous ? checklist.defaultCollar === previous.collar : !!order.shirtType || !checklist.defaultCollar;
   return {
     ...checklist,
     client: automaticClient ? order.customer : checklist.client,

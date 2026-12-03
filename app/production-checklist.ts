@@ -1,10 +1,10 @@
 import { expandProductionShorthand } from "./production-shorthand";
 import { productionHeadingSize, productionSizeHeadingPattern as sizeHeadingPattern } from "./production-size-heading";
-export const productionCollarLabels = { common: "Gola normal", polo: "Gola polo" } as const;
+export const productionCollarLabels = { common: "Gola normal", polo: "Gola polo", v: "Gola V" } as const;
 export type ProductionCollar = keyof typeof productionCollarLabels;
 export type ProductionRow = { id: string; model: string; size: string; name: string; done: boolean; collar?: ProductionCollar };
 export type ProductionChecklist = { client: string; deadline: string; notes: string; rows: ProductionRow[]; warnings: string[]; defaultCollar?: ProductionCollar };
-export const productionCollar = (value: unknown): ProductionCollar | undefined => value === "common" || value === "polo" ? value : undefined;
+export const productionCollar = (value: unknown): ProductionCollar | undefined => value === "common" || value === "polo" || value === "v" ? value : undefined;
 
 const sizeCollator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
 const standardSizes = ["PP", "P", "M", "G", "GG", "XGG"];
@@ -36,9 +36,9 @@ function namedProductionPiece(line: string) {
   if (!name || !size || !/\p{L}/u.test(name)) return;
   const match = size.match(sizeHeadingPattern);
   if (!match || match[2] || match[3]) return;
-  const collar = details.map(normalizeProductionText).find(part => /^(?:polo|gola (?:polo|normal|comum))$/.test(part));
+  const collar = details.map(normalizeProductionText).find(part => /^(?:polo|gola (?:polo|normal|comum|(?:em )?v))$/.test(part));
   const model = details.find(part => /^(?:masculin[ao]s?|feminin[ao]s?|infantil|unissex|baby\s*look)$/i.test(part));
-  const collarType: ProductionCollar | undefined = collar ? (collar.endsWith("polo") ? "polo" : "common") : undefined;
+  const collarType: ProductionCollar | undefined = collar ? (collar.endsWith("polo") ? "polo" : collar.endsWith("v") ? "v" : "common") : undefined;
   return { name, size: productionHeadingSize(match[1]), model, collar: collarType };
 }
 
@@ -179,7 +179,7 @@ export function validateProductionChecklist(value: unknown): ProductionChecklist
   if (!Array.isArray(data.rows) || data.rows.length < 1 || data.rows.length > 500) throw new Error("A lista deve ter entre 1 e 500 peças.");
   const string = (input: unknown, max: number) => { if (typeof input !== "string" || input.length > max) throw new Error("O checklist contém um campo inválido."); return input.trim(); };
   const defaultCollar = productionCollar(data.defaultCollar);
-  return { ...(defaultCollar ? { defaultCollar } : {}), client: string(data.client ?? "", 120), deadline: string(data.deadline ?? "", 10), notes: string(data.notes ?? "", 4000), warnings: Array.isArray(data.warnings) ? data.warnings.slice(0, 30).map((warning) => string(warning, 300)) : [], rows: sortProductionRows(data.rows.map((value, index): ProductionRow => { if (!value || typeof value !== "object") throw new Error("Peça inválida."); const row = value as Record<string, unknown>; return { id: `piece-${index + 1}`, model: string(row.model, 80), size: string(row.size, 40), name: string(row.name, 160) || "Sem nome", done: row.done === true, ...(row.collar === "common" || row.collar === "polo" ? { collar: row.collar } : {}) }; })) };
+  return { ...(defaultCollar ? { defaultCollar } : {}), client: string(data.client ?? "", 120), deadline: string(data.deadline ?? "", 10), notes: string(data.notes ?? "", 4000), warnings: Array.isArray(data.warnings) ? data.warnings.slice(0, 30).map((warning) => string(warning, 300)) : [], rows: sortProductionRows(data.rows.map((value, index): ProductionRow => { if (!value || typeof value !== "object") throw new Error("Peça inválida."); const row = value as Record<string, unknown>; const collar = productionCollar(row.collar); return { id: `piece-${index + 1}`, model: string(row.model, 80), size: string(row.size, 40), name: string(row.name, 160) || "Sem nome", done: row.done === true, ...(collar ? { collar } : {}) }; })) };
 }
 
 export function productionSummary(rows: ProductionRow[]) {

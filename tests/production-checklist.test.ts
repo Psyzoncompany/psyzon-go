@@ -356,6 +356,26 @@ test("a saved collar default applies only to unmarked pieces and the PDF highlig
   assert.equal(validateProductionChecklist({ ...input, defaultCollar: "invalid" }).defaultCollar, undefined);
 });
 
+test("V neck is preserved by import, AI validation, defaults, PDF and WhatsApp exports", async () => {
+  const source = "Ana — P — Gola V\nBia — M — Gola em V\nCaio — G — Polo\nDavi — G";
+  const parsed = parseProductionOrder(source);
+  assert.deepEqual(parsed.rows.map(row => row.collar), ["v", "v", "polo", undefined]);
+  const saved = validateProductionChecklist(JSON.parse(JSON.stringify({ ...parsed, defaultCollar: "v" })));
+  assert.equal(saved.defaultCollar, "v");
+  assert.equal(saved.rows[0].collar, "v");
+  const html = renderToStaticMarkup(createElement(ProductionSheets, { checklist: saved }));
+  assert.match(html, /Gola V como padrão/);
+  assert.match(html, /Caio<small> · Gola polo/);
+  assert.doesNotMatch(html, /Ana<small>/);
+  const whatsapp = productionWhatsAppText(saved);
+  assert.match(whatsapp, /Padrão: Gola V/);
+  assert.match(whatsapp, /• Caio · Gola polo/);
+  assert.match(productionWhatsAppText({ ...saved, defaultCollar: "common" }), /• Ana · Gola V/);
+  const ai = await organizeProductionWithAI(source, [candidate(parsed)]);
+  assert.equal(ai.rows.find(row => row.name === "Ana")?.collar, "v");
+  assert.equal(ai.rows.find(row => row.name === "Bia")?.collar, "v");
+});
+
 
 test("unspecified models default to masculine for every name and the PDF keeps one model", () => {
   const checklist = parseProductionOrder("P\nAna\nJoão\nM\nMaria");

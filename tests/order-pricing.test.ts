@@ -191,6 +191,16 @@ test("checklist collars update sewing debt across default, individual and paid p
   assert.equal(synchronizedOrderQuantities(initial, [], [])[0].checklistPoloQuantity, undefined);
 });
 
+test("V neck checklist pieces use the normal sewing rate and keep only actual polos at seven", () => {
+  const linked = note(Array(3).fill("M"));
+  const document = JSON.parse(linked.content.slice(documentPrefix.length));
+  document.productionChecklist.defaultCollar = "v";
+  document.productionChecklist.rows[1].collar = "polo";
+  const [effective] = synchronizedOrderQuantities([{ ...order, quantity: 3, childQuantity: 0, unitPrice: 45 }], [{ ...linked, content: documentPrefix + JSON.stringify(document) }], []);
+  assert.equal(effective.checklistPoloQuantity, 1);
+  assert.equal(sewingBills([effective], readSewing([]))[0].amount, 15);
+});
+
 test("repair fees stay manual and collection orders affect receivables without adding sewing costs", async () => {
   const { readSpecialOrder } = await import("../app/special-order");
   const { customerBalances } = await import("../app/finance-model");

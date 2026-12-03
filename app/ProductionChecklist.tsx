@@ -135,7 +135,7 @@ export default function ProductionChecklist({ value, title, source, photoData, l
             <label>Entrega<input type="date" value={value.deadline} onChange={event => onChange({ ...value, deadline: event.target.value })} /></label>
           </div>
           <label>Gola padrão<select className="checklist-default-collar" aria-label="Gola padrão do checklist" value={value.defaultCollar ?? ""} onChange={event => onChange({ ...value, defaultCollar: productionCollar(event.target.value) })}>
-            <option value="">Sem gola padrão</option><option value="polo">Gola polo</option><option value="common">Gola normal</option>
+            <option value="">Sem gola padrão</option><option value="polo">Gola polo</option><option value="common">Gola normal</option><option value="v">Gola V</option>
           </select></label>
           <label className="checklist-observations">Atenção na produção<textarea value={value.notes} maxLength={4000} rows={4} onChange={event => onChange({ ...value, notes: event.target.value })} placeholder="Cor, tecido, estampa, medidas especiais…" /></label>
           <div className="checklist-theme">
@@ -187,6 +187,7 @@ function AddPieceDialog({ models, defaultModel, defaultCollar, close, add }: { m
         <option value="">{defaultCollar ? `Usar padrão · ${productionCollarLabels[defaultCollar]}` : "Sem indicação"}</option>
         <option value="polo">Gola polo</option>
         <option value="common">Gola normal</option>
+        <option value="v">Gola V</option>
       </select></label>
       <datalist id="checklist-size-options">{["PP", "P", "M", "G", "GG", "XGG", "G1", "G2", "Sob medida"].map(size => <option key={size} value={size} />)}</datalist>
       <label>Nome na peça<input name="name" required={!unnamed} disabled={unnamed} maxLength={160} placeholder={unnamed ? "Sem nome" : "Digite o nome que será estampado"} /></label>

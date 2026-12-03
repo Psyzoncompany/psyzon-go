@@ -70,9 +70,10 @@ export default function ChecklistPieces({ rows, defaultCollar, onUpdate, onRemov
             <td>
               <input value={row.model} maxLength={80} aria-label={`Modelo da peça ${number}`} onChange={event => onUpdate(row.id, { model: event.target.value })} />
               {showCollars && <select className="checklist-collar" aria-label={`Gola da peça ${number}: ${row.name}`} value={row.collar ?? ""} onChange={event => onUpdate(row.id, { collar: productionCollar(event.target.value) })}>
-                <option value="">{defaultCollar === "polo" ? "Polo padrão" : defaultCollar === "common" ? "Normal padrão" : "Sem gola definida"}</option>
+                <option value="">{defaultCollar === "polo" ? "Polo padrão" : defaultCollar === "common" ? "Normal padrão" : defaultCollar === "v" ? "Gola V padrão" : "Sem gola definida"}</option>
                 <option value="polo">Polo</option>
                 <option value="common">Normal</option>
+                <option value="v">Gola V</option>
               </select>}
             </td>
             <td><input value={row.size} maxLength={40} aria-label={`Tamanho da peça ${number}`} onChange={event => onUpdate(row.id, { size: event.target.value })} /></td>

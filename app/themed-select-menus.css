@@ -1,0 +1,35 @@
+@media screen {
+  :root[data-ui-theme] select { border-radius: 10px; }
+  :root[data-ui-theme] select:not([multiple]):not([size]),
+  :root[data-ui-theme] select[size="1"] {
+    appearance: none; -webkit-appearance: none; padding-inline-end: 28px;
+    background-image: linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+    background-position: calc(100% - 14px) center,calc(100% - 9px) center;
+    background-size: 5px 5px; background-repeat: no-repeat;
+  }
+  :root[data-ui-theme] .an-category select { background-image: none; padding-inline-end: 0; }
+  :root[data-ui-theme] select[data-themed-select-open] { scale: 1; translate: none; }
+  :root .themed-select-menu {
+    position: fixed; inset: auto; margin: 0; box-sizing: border-box;
+    padding: 6px; overflow: auto; overscroll-behavior: contain;
+    border: 1px solid var(--border, #e4e7ec); border-radius: 16px;
+    background: var(--card, #fff); color: var(--text, #172033);
+    box-shadow: var(--shadow, 0 8px 24px #17203314);
+    font: 14px/1.4 var(--font-geist, system-ui), sans-serif;
+    scrollbar-width: thin; z-index: 2147483000;
+  }
+  :root .themed-select-option {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    min-height: 40px; padding: 9px 10px; box-sizing: border-box;
+    border: 0; border-radius: 10px; background: transparent; color: inherit;
+    cursor: pointer; overflow-wrap: anywhere; text-align: left;
+  }
+  :root .themed-select-option[aria-selected="true"],
+  :root .themed-select-option:not([aria-disabled="true"]):is(:hover,:focus) { background: var(--blue-soft, #edf4ff); color: var(--blue, #2563eb); }
+  :root .themed-select-option:focus-visible { outline: 2px solid var(--blue, #2563eb); outline-offset: -2px; }
+  :root .themed-select-option[aria-disabled="true"] { opacity: .5; cursor: default; }
+  .themed-select-check { flex: 0 0 6px; height: 11px; margin: 0 3px 3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; visibility: hidden; }
+  [aria-selected="true"] > .themed-select-check { visibility: visible; }
+  .themed-select-group { padding: 9px 10px 5px; color: var(--muted, #637083); font-size: 12px; font-weight: 600; }
+}
+@media print { .themed-select-menu { display: none !important; } }

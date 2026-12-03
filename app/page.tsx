@@ -53,6 +53,7 @@ import NotesNavigation, { noteViews } from "./NotesNavigation";
 import useInterfaceAppearance from "./useInterfaceAppearance";
 import useInterfaceMotion from "./useInterfaceMotion";
 import useControlFeedback from "./useControlFeedback";
+import useThemedSelectMenus from "./useThemedSelectMenus";
 import { TypedHeading, SiteTypewriter } from "./Typewriter";
 import { Capacitor } from "@capacitor/core";
 import { syncDailyReminders } from "./localNotifications";
@@ -349,6 +350,7 @@ export default function HomePage() {
   const dailyRemindersSignature = useRef("");
   const contentRef = useInterfaceMotion(view, authReady && !!user && dataReady && interfaceAppearance.ready, interfaceAppearance.appearance.motion);
   useControlFeedback(interfaceAppearance.appearance.motion, floatingHost);
+  useThemedSelectMenus();
 
   useEffect(() => () => {
     floatingWindowRef.current?.close();

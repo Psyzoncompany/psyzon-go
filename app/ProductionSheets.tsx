@@ -1,7 +1,15 @@
 import { productionCollarLabels, productionPages, productionSummary, type ProductionChecklist, type ProductionRow } from "./production-checklist";
 import { productionSizeColor } from "./production-size-color";
+import { TriangleAlert } from "lucide-react";
 
 const productionStages = ["Corte", "Estampa", "Prensagem", "Embalagem"];
+
+function ProductionAttention({ text, compact = false, continuation = false }: { text: string; compact?: boolean; continuation?: boolean }) {
+  return <section className={`production-attention${compact ? " production-photo-notes" : ""}`}>
+    <h2><TriangleAlert aria-hidden="true" /><span>ATENÇÃO NA PRODUÇÃO{continuation && " · OBSERVAÇÕES E CONFERÊNCIA"}</span></h2>
+    <p>{text}</p>
+  </section>;
+}
 
 function groups(rows: ProductionRow[], key: "model" | "size") {
   const result = new Map<string, ProductionRow[]>();
@@ -49,7 +57,7 @@ export default function ProductionSheets({ checklist, photoData }: { checklist: 
   const header = <header className="production-sheet-header">
     <div><small>PSYZON · CONTROLE DE PRODUÇÃO</small><h1>LISTA DE CAMISAS</h1><p>{checklist.client || "Pedido"}{checklist.deadline ? ` · Entrega: ${new Intl.DateTimeFormat("pt-BR").format(new Date(`${checklist.deadline}T12:00:00`))}` : ""}{defaultCollarLabel && ` · ${defaultCollarLabel}`}</p>
       {photoData && <div className="production-inline-total">{total}</div>}
-      {photoNotes && <section className="production-photo-notes"><h2>ATENÇÃO NA PRODUÇÃO</h2><p>{attention}</p></section>}
+      {photoNotes && <ProductionAttention text={attention} compact />}
     </div>
     {photoData ? <figure className="production-product-photo"><img src={photoData} alt="Foto do produto" /><figcaption>Referência do produto</figcaption></figure> : <div className="production-sheet-total">{total}</div>}
   </header>;
@@ -76,7 +84,8 @@ export default function ProductionSheets({ checklist, photoData }: { checklist: 
   return <>{pages.map((columns, pageIndex) => <article className={`production-sheet${sizesOnly ? " production-sizes-only" : ""}`} key={pageIndex}>
     {pageIndex === 0 && header}
     {pageIndex === 0 && showOpeningSummary && sizeSummary(true)}
-    {pageIndex === 0 && attention && !extra.length && !photoNotes && <section className="production-attention"><h2>ATENÇÃO NA PRODUÇÃO</h2><p>{attention}</p></section>}
+    {pageIndex === 0 && attention && !extra.length && !photoNotes && <ProductionAttention text={attention} />}
+    {pageIndex === 0 && extra.length > 0 && <ProductionAttention text={`Confira as observações de produção ${extra.length === 1 ? `na página ${pages.length + 1}` : `nas páginas ${pages.length + 1} a ${totalPages}`} antes de iniciar.`} />}
     <div className="production-sheet-columns">{columns.map((rows, column) => <div key={column}>{groups(rows, "model").map(([model, items]) => <section className="production-group" key={model}>
       {firstModel.get(model) === items[0].id && <h2><span>{model}</span><b>{modelTotals.get(model)} un.</b></h2>}
       {groups(items, "size").map(([size, pieces]) => <div className="production-size" key={size} style={productionSizeColor(size)}>
@@ -93,5 +102,5 @@ export default function ProductionSheets({ checklist, photoData }: { checklist: 
       </div>)}
     </section>)}</div>)}</div>
     {footer(pageIndex)}
-  </article>)}{extra.map((text, index) => <article className="production-sheet" key={`notes-${index}`}><section className="production-attention"><h2>ATENÇÃO NA PRODUÇÃO · OBSERVAÇÕES E CONFERÊNCIA</h2><p>{text}</p></section>{footer(pages.length + index)}</article>)}</>;
+  </article>)}{extra.map((text, index) => <article className="production-sheet" key={`notes-${index}`}><ProductionAttention text={text} continuation />{footer(pages.length + index)}</article>)}</>;
 }

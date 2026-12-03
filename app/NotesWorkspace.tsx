@@ -7,6 +7,7 @@ import { getAuth } from "firebase/auth";
 import { collection, doc, getFirestore, serverTimestamp, setDoc, updateDoc, runTransaction } from "firebase/firestore";
 import type { PurchaseCostInput, LinkedExpense } from "./notes/PurchaseCostReview";
 import { materialBinding, type MaterialSaveInput } from "./notes/material-binding";
+import { linkedNoteTitle } from "./notes/linked-note-title";
 import { forecastMaterial } from "./material-forecast";
 import { customerNameKey } from "./finance-model";
 import { useTypewriter } from "./Typewriter";
@@ -136,8 +137,8 @@ export default function NotesWorkspace({ productionOnly = false, pendingNoteIds,
   const allNotes = useMemo(() => {
     const known = new Map(notes.map(n => [n.id, { id: n.id, draft: overlays[n.id]?.draft || draftFor(n), time: overlays[n.id]?.time || millis(n.updatedAt) }]));
     for (const [id, item] of Object.entries(overlays)) if (!known.has(id)) known.set(id, { id, ...item });
-    return [...known.values()].sort((a, b) => Number(b.draft.pinned) - Number(a.draft.pinned) || (sort === "title" ? a.draft.title.localeCompare(b.draft.title, "pt-BR") : b.time - a.time));
-  }, [notes, overlays, sort]);
+    return [...known.values()].map(note => ({ ...note, draft: linkedNoteTitle(note.draft, orders, customers) })).sort((a, b) => Number(b.draft.pinned) - Number(a.draft.pinned) || (sort === "title" ? a.draft.title.localeCompare(b.draft.title, "pt-BR") : b.time - a.time));
+  }, [notes, overlays, sort, orders, customers]);
   const visibleNotes = useMemo(() => allNotes.filter(n => {
     const status = n.draft.document.status;
     const inSection = filter === "trash" ? status === "trash" : filter === "archive" ? status === "archive" : status === "active" && (filter === "ready" ? isReady(n.draft.document) : !isReady(n.draft.document) && (filter !== "pinned" || n.draft.pinned));
@@ -179,6 +180,7 @@ export default function NotesWorkspace({ productionOnly = false, pendingNoteIds,
   const total = displayedMaterials.reduce((sum, item) => sum + materialDisplayCost(item), 0);
 
   const stage = (id: string, value: NoteDraft) => {
+    value = linkedNoteTitle(value, orders, customers);
     const serialized = serializeDraft(value);
     if (serialized.title.length > 200 || serialized.content.length > 100000 || value.materials.length > 100) { notify("Limite da anotação atingido. Crie outra nota para continuar."); return; }
     if (!queueRef.current?.isPending(id)) {
@@ -281,7 +283,7 @@ export default function NotesWorkspace({ productionOnly = false, pendingNoteIds,
       next.title = input.title;
       if (!stored) next.category = "Compras";
       next.document = { ...next.document, ...binding };
-      const serialized = serializeDraft(next);
+      const serialized = serializeDraft(linkedNoteTitle(next, orders, customers));
       if (serialized.content.length > 100000) throw new Error("A anotação atingiu o limite. Crie outro planejamento.");
       if (stored) transaction.update(reference, { ...serialized, updatedAt: serverTimestamp() });
       else transaction.set(reference, { ...serialized, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });

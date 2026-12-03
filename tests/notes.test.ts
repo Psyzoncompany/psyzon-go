@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { materialBinding } from "../app/notes/material-binding";
+import { linkedNoteTitle } from "../app/notes/linked-note-title";
 
 import test from "node:test";
 import { block, calculateMaterial, exportNote, newDraft, readDocument, recalculateMaterial, serializeDraft, toDraft, type NoteMaterial } from "../app/notes-model";
@@ -11,6 +12,21 @@ import { indexOrderTasks } from "../app/notes/task-model";
 import { checklistCompletion } from "../app/completion-feedback";
 import { changedFields } from "../app/changed-fields";
 import { taskCompletionMonth } from "../app/notes/task-model";
+
+test("linked notes replace only placeholder titles with the linked customer", () => {
+  const orders = [{ id: "order", customer: "Fernanda" }];
+  const customers = [{ id: "client", name: "Ana Ataide" }];
+  const draft = newDraft("Nova anotação");
+  draft.document.customerId = "client";
+  assert.equal(linkedNoteTitle(draft, orders, customers).title, "Ana Ataide");
+  draft.document.orderId = "order";
+  assert.equal(linkedNoteTitle(draft, orders, customers).title, "Fernanda");
+  assert.equal(linkedNoteTitle({ ...draft, title: "Camisas da igreja" }, orders, customers).title, "Camisas da igreja");
+  assert.equal(linkedNoteTitle(draft, [], []).title, draft.title);
+  assert.equal(linkedNoteTitle(newDraft("Nova anotação"), orders, customers).title, "Nova anotação");
+  assert.equal(draft.title, "Nova anotação");
+  assert.equal(linkedNoteTitle({ ...draft, title: "  NOVA ANOTAÇÃO  " }, orders, customers).title, "Fernanda");
+});
 
 test("small edits do not resend unchanged photos or materials and explicit photo removal is preserved",()=>{
   const previous={title:"Ana",content:"Antes",materials:[{id:"m",amount:50}],productionPhotoData:"data:image/jpeg;base64,"+"a".repeat(800000)};

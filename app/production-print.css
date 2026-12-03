@@ -25,9 +25,6 @@
   .production-product-photo { grid-column: 2; grid-row: 1; margin: 0; padding: 1.5mm; width: 82mm; border: .25mm solid var(--sheet-line); border-radius: 2mm; text-align: center; }
   .production-product-photo img { display: block; width: auto; height: auto; max-width: 78mm; max-height: 58mm; margin-inline: auto; object-fit: contain; }
   .production-product-photo figcaption { margin-top: 1mm; font-size: 7pt; color: #637083; }
-  .production-photo-notes { margin-top: 3mm; padding-left: 2mm; border-left: .5mm solid var(--sheet-line); }
-  .production-photo-notes h2 { margin: 0 0 1mm; font-size: 8pt; }
-  .production-sheet-header .production-photo-notes p { font-size: 8pt; line-height: 1.35; white-space: pre-wrap; }
   .production-piece i { display: block; width: 3.5mm; height: 3.5mm; border: .25mm solid var(--sheet-ink); border-radius: .4mm; justify-self: center; }
   .production-sheet-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5mm; padding-top: 4mm; }
   .production-group { border: .25mm solid var(--sheet-line); border-radius: 3mm; overflow: hidden; margin-bottom: 2mm; }
@@ -45,9 +42,15 @@
   .production-size-checks span { font-size: 8pt; }
   .production-size { break-inside: avoid; }
   .production-sizes-only .production-sheet-columns:has(> div:last-child:empty) { grid-template-columns: 1fr; }
-  .production-attention { margin-top: 3mm; padding: 3mm 4mm; border: .25mm solid var(--sheet-line); border-radius: 2mm; break-inside: avoid; }
-  .production-attention h2, .production-sheet-footer h2 { margin: 0 0 2mm; font-size: 9pt; }
-  .production-attention p { margin: 1mm 0; color: #34435c; font-size: 9pt; white-space: pre-wrap; line-height: 1.45; }
+  .production-attention { margin-top: 3mm; padding: 3mm 4mm; border: .25mm solid #dbc18c; border-left: 1mm solid #aa741b; border-radius: 2mm; background: #fff9ed; color: #5b3d0b; break-inside: avoid; }
+  .production-sheet-footer h2 { margin: 0 0 2mm; font-size: 9pt; }
+  .production-attention h2 { display: flex; align-items: center; gap: 2mm; margin: 0 0 1.5mm; color: #704b0c; font-size: 9pt; font-weight: 800; letter-spacing: .15pt; }
+  .production-attention h2 svg { width: 4.5mm; height: 4.5mm; flex: none; stroke-width: 2; }
+  .production-attention p { margin: 0; color: #312a1e; font-size: 9pt; white-space: pre-wrap; line-height: 1.45; overflow-wrap: anywhere; }
+  .production-attention.production-photo-notes { padding: 2.5mm 3mm; }
+  .production-photo-notes h2 { gap: 1.5mm; font-size: 8pt; }
+  .production-photo-notes h2 svg { width: 4mm; height: 4mm; }
+  .production-sheet-header .production-photo-notes p { font-size: 8.5pt; line-height: 1.4; }
   .production-sheet-footer { margin-top: auto; padding-top: 3mm; break-inside: avoid; }
   .production-sheet-bottom { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4mm; align-items: start; }
   .production-sheet-bottom.production-additions-only { grid-template-columns: 1fr; }

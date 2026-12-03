@@ -8,6 +8,7 @@ const date = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split(
 export function orderQuoteText(order: Order) {
   const lines = ["*PSYZON COMPANY*", "*Orçamento do pedido*", "", `*Cliente:* ${order.customer}`, `*Produto:* ${order.product}`];
   if (order.orderKind !== "collection") lines.push(`*Quantidade:* ${order.quantity} ${order.quantity === 1 ? "peça" : "peças"}`);
+  if (order.shirtType === "v") lines.push("*Gola:* Gola V");
   const children = order.childQuantity ?? 0;
   if (!order.orderKind && order.pricingMode !== "manual" && order.unitPrice != null) {
     const pricing = shirtOrderPrice({ ...order, unitPrice: order.unitPrice });

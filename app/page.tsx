@@ -19,6 +19,7 @@ import { forecastMaterial } from "./material-forecast";
 import { urgentOrder } from "./order-model";
 import { orderAlerts, type OrderAlert } from "./order-alerts";
 import { indexOrderPayments, nextOrderAction } from "./order-follow-up";
+import { orderReceipt, type OrderReceiptInput } from "./order-receipt";
 import { orderResult } from "./order-result";
 import { monthlyClosing, type MonthlyClosingReport } from "./monthly-closing";
 import CollectionAgenda from "./CollectionAgenda";
@@ -1751,6 +1752,40 @@ export default function HomePage() {
     showToast("Pedido e financeiro atualizados");
   };
 
+  const receiveOrder = async (order: Order, input: OrderReceiptInput) => {
+    if (firebaseState !== "live" || !navigator.onLine) throw new Error("Conecte-se e aguarde a sincronização para registrar o pagamento.");
+    const key = customerNameKey(order.customer);
+    const related = storedOrders.filter(item => customerNameKey(item.customer) === key);
+    const relatedIds = new Set([...related.map(item => item.id), order.id]);
+    const customer = customers.find(item => customerNameKey(item.name) === key && !item.archived) ?? customers.find(item => customerNameKey(item.name) === key);
+    if (customer && readFinanceIntents(uid).some(item => item.kind !== "bill" && item.customerId === customer.id)) throw new Error("Confira o recebimento pendente deste cliente antes de adicionar outro.");
+    if (!/^[a-zA-Z0-9-]{1,80}$/.test(input.id)) throw new Error("Identificação de pagamento inválida.");
+    await runTransaction(getFirestore(getApps()[0]), async transaction => {
+      const paymentRef = userDocument(uid, "transactions", "order-receipt-" + input.id);
+      const previous = await transaction.get(paymentRef);
+      if (previous.exists()) {
+        const receipt = previous.data();
+        if (receipt.orderId !== order.id || receipt.amount !== input.amount || receipt.transactionDate !== input.date) throw new Error("Este pagamento já foi registrado com outros dados.");
+        return;
+      }
+      const [sources, sourceNotes, customerSource] = await Promise.all([
+        Promise.all([...relatedIds].map(id => transaction.get(userDocument(uid, "orders", id)))),
+        Promise.all(notes.filter(note => note.id !== sewingNoteId && relatedIds.has(notePhotoOrderId(readDocument(note.content), storedOrders, customers) ?? "")).map(note => transaction.get(userDocument(uid, "notes", note.id)))),
+        customer ? transaction.get(userDocument(uid, "customers", customer.id)) : Promise.resolve(null),
+      ]);
+      const liveOrders = sources.filter(item => item.exists()).map(item => ({ ...item.data(), id: item.id }) as Order);
+      const liveNotes = sourceNotes.filter(item => item.exists()).map(item => ({ ...item.data(), id: item.id }) as BusinessNote);
+      const currentCustomer = customerSource?.exists() ? { ...customerSource.data(), id: customerSource.id } as Customer : customer;
+      const effective = synchronizedOrderQuantities(liveOrders, liveNotes, customers);
+      const current = effective.find(item => item.id === order.id);
+      if (!current || customerNameKey(current.customer) !== key || current.paid !== order.paid || current.total !== order.total) throw new Error("O pedido mudou. Confira os valores atualizados e tente novamente.");
+      const receipt = orderReceipt(effective, currentCustomer, order.id, input, calendarDate);
+      transaction.update(userDocument(uid, "orders", order.id), { paid: receipt.paid, total: receipt.total });
+      transaction.set(paymentRef, { description: "Pagamento parcial · " + current.customer, amount: receipt.amount, type: "income", account: "business", category: "Vendas", orderId: order.id, ...(currentCustomer ? { customerId: currentCustomer.id } : {}), source: "customer_receipt", transactionDate: input.date, createdAt: serverTimestamp() });
+    });
+    showToast("Pagamento registrado. Pedido e financeiro atualizados.");
+  };
+
   const saveCustomerValues = async (
     customer: CustomerBalance,
     total: number,
@@ -2192,7 +2227,7 @@ export default function HomePage() {
             payable={payable} pending={pending} sewingTotal={sewingTotal} nextPayables={nextPayables} dtfAlertCount={dtfAlertCount}
             money={displayTotal} navigate={setView} create={setModal} openChecklist={order => void openProductionList(order)}
           /> : <Dashboard consoleHome={consoleTheme && <ConsoleHome navigate={setView} create={() => setModal("pedido")} orderCount={activeOrders.length} urgentCount={urgent.length} dtfCount={dtfOrders.length} customerCount={visibleCustomers.length} taskCount={tasks.filter(task => !task.completed).length} payable={displayTotal(payable)} receivable={displayTotal(pending)} />} alerts={alerts} orderTasks={orderTasks} today={calendarDate} sewingTotal={sewingTotal} userName={firstName} orders={activeOrders} deliveredReceivables={productionOrders.filter(order => (order.status === "Entregue" || order.orderKind === "collection") && order.receivable > 0)} pending={pending} payable={payable} nextPayables={nextPayables} debtorsCount={debtors.length} overdue={overdue} urgent={urgent} dtfAlertCount={dtfAlertCount} openDtfAlerts={() => { window.scrollTo({ top: 0, behavior: "instant" }); setNotificationsOpen(true); }} displayMoney={displayMoney} displayTotal={displayTotal} setModal={setModal} setView={setView} />)}
-          {view === "producao" && <ProductionBoard confirmCosts={confirmOrderCosts} orderCosts={orderCosts} sewingCosts={sewingCosts} orderPayments={orderPayments} today={calendarDate} alerts={alerts} openAlert={alert => setView(alert.view, alert.id)} orderTasks={orderTasks} taskConnection={taskConnection} toggleTask={toggleTask} openTasks={() => setView("afazeres")} openChecklist={order => void openProductionList(order)} orders={photoProductionOrders} displayMoney={displayMoney} updateStatus={updateStatus} onCreate={() => setModal("pedido")} editOrder={setEditingOrder} deleteOrder={deleteOrder} />}
+          {view === "producao" && <ProductionBoard receiveOrder={receiveOrder} confirmCosts={confirmOrderCosts} orderCosts={orderCosts} sewingCosts={sewingCosts} orderPayments={orderPayments} today={calendarDate} alerts={alerts} openAlert={alert => setView(alert.view, alert.id)} orderTasks={orderTasks} taskConnection={taskConnection} toggleTask={toggleTask} openTasks={() => setView("afazeres")} openChecklist={order => void openProductionList(order)} orders={photoProductionOrders} displayMoney={displayMoney} updateStatus={updateStatus} onCreate={() => setModal("pedido")} editOrder={setEditingOrder} deleteOrder={deleteOrder} />}
           {view === "dtf" && <DtfWorkspace key={JSON.stringify([uid, dtfCustomerId])} orders={dtfOrders} customers={visibleCustomers} productionOrders={photoOrders} notes={notes} customerId={dtfCustomerId} connection={dtfConnection} today={calendarDate} displayMoney={displayMoney} displayTotal={displayTotal} clearCustomer={() => setView("dtf")} onSave={saveDtf} onMove={moveDtf} onSeparate={separateDtf} onDelete={deleteDtf} onPrintChange={updateDtfPrints} openNote={id => setView("notas", id)} />}
           {(view === "notas" || view === "materiais") && <NotesWorkspace pendingNoteIds={pendingNoteIds} online={online} expenses={transactions} reviewPurchase={reviewPurchaseCost} key={JSON.stringify([uid, noteId])} uid={uid} initialNoteId={noteId} notes={notes.filter(note => note.id !== sewingNoteId && !note.id.startsWith(restockPrefix))} orders={photoOrders} customers={visibleCustomers} materialsOpen={view === "materiais"} openMaterials={() => setView("materiais")} openTasks={() => setView("afazeres")} openNote={id => setView("notas", id)} onCompleteMaterials={(id, ids, purchase) => updateMaterialPurchase(id, ids, purchase ? "complete" : "reopen", undefined, purchase)} />}
           {view === "afazeres" && <TasksWorkspace key={uid} customers={customers} tasks={tasks} connection={taskConnection} today={historyDate(Date.now())} back={() => setView("notas")} onSave={saveTask} onToggle={toggleTask} onDelete={deleteTask} />}

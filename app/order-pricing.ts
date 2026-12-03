@@ -21,7 +21,7 @@ export function readShirtMix(form: FormData): { shirtType: ShirtType; poloQuanti
     const quantity = form.get("poloQuantity");
     return { shirtType: type, poloQuantity: quantity === null || quantity === "" ? null : Number(quantity) };
   }
-  return { shirtType: type === "polo" ? "polo" : "standard", poloQuantity: null };
+  return { shirtType: type === "polo" || type === "v" ? type : "standard", poloQuantity: null };
 }
 
 export function shirtOrderPrice(order: ShirtPricing) {

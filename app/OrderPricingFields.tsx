@@ -54,10 +54,11 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
             typeEdited.current = true;
             const type = e.target.value as ShirtType;
             setShirtType(type);
-            if (type !== "standard" && price === "") setAutomatic(true);
+            if ((type === "polo" || type === "mixed") && price === "") setAutomatic(true);
           }}
         >
           <option value="standard">Gola comum</option>
+          <option value="v">Gola V</option>
           <option value="polo">Gola polo · + R$ 15</option>
           <option value="mixed">Misto · gola comum e polo</option>
         </select>

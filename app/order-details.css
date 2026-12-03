@@ -22,6 +22,18 @@
 .order-details-money [data-pending="true"] dd { color: var(--blue); }
 .order-details-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .order-details-actions button { min-height: 40px; }
+.order-receipt-form { display: grid; gap: 14px; padding: 16px; margin: 0 0 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--card-subtle); }
+.order-receipt-form > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.order-receipt-form h4 { margin: 0; font-size: 14px; }
+.order-receipt-form > header > span, .order-receipt-preview { color: var(--muted); font-size: 12px; }
+.order-receipt-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.order-receipt-fields label { display: grid; gap: 7px; min-width: 0; color: var(--muted); font-size: 12px; }
+.order-receipt-fields input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: 16px; }
+.order-receipt-preview { margin: 0; }
+.order-receipt-preview strong { color: var(--text); }
+.order-receipt-form > footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.order-receipt-form > footer button { min-height: 44px; }
+@media (max-width: 420px) { .order-receipt-fields { grid-template-columns: minmax(0,1fr); } .order-receipt-form > footer button { flex: 1 1 auto; } }
 .order-details-specs { margin: 0; }
 .order-details-specs > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
 .order-details-specs dt { color: var(--muted); }

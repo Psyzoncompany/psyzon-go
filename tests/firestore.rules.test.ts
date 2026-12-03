@@ -105,6 +105,8 @@ test("orders accept unit pricing and reject invalid child counts", async () => {
  const reference=doc(db,"users/pricing-user/orders/a");
  await assertSucceeds(setDoc(reference,{...validOrder(),unitPrice:100,childQuantity:2,pricingMode:"quantity",shirtType:"polo"}));
  await assertFails(updateDoc(reference,{shirtType:"invalid"}));
+ await assertSucceeds(updateDoc(reference,{shirtType:"v",poloQuantity:null}));
+ await assertSucceeds(updateDoc(reference,{shirtType:"standard"}));
  await assertFails(updateDoc(reference,{pricingMode:"invalid"}));
  await assertFails(updateDoc(reference,{unitPrice:-1}));
  await assertFails(updateDoc(reference,{childQuantity:11}));

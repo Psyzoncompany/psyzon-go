@@ -135,6 +135,21 @@ test("polo adds fifteen to adult and child prices and uses the seven-real sewing
   assert.equal(sewingBalances([polo], readSewing([]))[0].total, 70);
 });
 
+test("V neck survives order forms and keeps the common collar prices and sewing cost", () => {
+  const form = new FormData();
+  form.set("shirtType", "v");
+  const mix = readShirtMix(form);
+  assert.deepEqual(mix, { shirtType: "v", poloQuantity: null });
+  const v = { ...order, ...mix, unitPrice: 45 };
+  const common = { ...v, shirtType: "standard" as const };
+  assert.deepEqual(shirtOrderPrice(v), shirtOrderPrice(common));
+  assert.equal(poloPieces(v), 0);
+  assert.doesNotThrow(() => validateShirtOrderPrice(v));
+  const effective = synchronizedOrderQuantities([v], [], [])[0];
+  assert.equal(effective.shirtType, "v");
+  assert.equal(sewingBalances([effective], readSewing([]))[0].total, order.quantity * 4);
+});
+
 test("mixed orders price each polo separately and apply the matching sewing rates", () => {
   const form = new FormData();
   form.set("shirtType", "mixed");

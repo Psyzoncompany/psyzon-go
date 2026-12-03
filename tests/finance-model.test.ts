@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { orderReceipt } from "../app/order-receipt";
 import test from "node:test";
 import { billDueDate, billIsSettled, billPaymentId, billReversal, billSettlementAfterEdit, currentBillExpense, customerAdjustments, customerBalances, customerReceipt, financialSummary, nextMonthPayables, orderReceivables, type Bill } from "../app/finance-model";
 import { noteFromHash, viewFromHash } from "../app/useViewHistory";
@@ -12,6 +13,35 @@ import { urgentOrder } from "../app/order-model";
 import { forecastMaterial, extraFabricKg } from "../app/material-forecast";
 import type { NoteMaterial } from "../app/notes-model";
 import { queueFinanceIntent, readFinanceIntents, receiptOrderState, updateFinanceIntent, type FinanceIntent } from "../app/offline-finance";
+
+test("direct order receipts add only the new payment and preserve other orders and customer adjustments", () => {
+  const order: Order = { id: "first", customer: "Ana", product: "Camisas", quantity: 10, total: 500, paid: 100, status: "Produção", dueDate: "2026-12-20" };
+  const other = { ...order, id: "second", paid: 0 };
+  const customer = { id: "ana", name: "Ana", phone: "", pendingAdjustment: -50 };
+  const input = { id: "receipt-1", amount: 75.25, date: "2026-12-02" };
+  const result = orderReceipt([order, other], customer, order.id, input, "2026-12-03");
+  assert.deepEqual(result, { amount: 75.25, paid: 175.25, total: 500, remaining: 324.75 });
+  assert.equal(order.paid, 100);
+  assert.equal(other.paid, 0);
+  assert.equal(customer.pendingAdjustment, -50);
+  assert.equal(customerBalances([customer], [{ ...order, paid: result.paid }, other])[0].pending, 774.75);
+  assert.equal(orderReceipt([order], undefined, order.id, { ...input, amount: 400 }, "2026-12-03").remaining, 0);
+  assert.throws(() => orderReceipt([order], { ...customer, pendingAdjustment: -380 }, order.id, { ...input, amount: 21 }, "2026-12-03"), /saldo/);
+});
+
+test("direct receipts reject overpayment, quotes, archived customers and invalid dates or values", () => {
+  const order: Order = { id: "one", customer: "Ana", product: "Conserto", quantity: 1, total: 100, paid: 50, status: "Produção", dueDate: "2026-12-20" };
+  const input = { id: "receipt-1", amount: 10, date: "2026-12-03" };
+  const receive = (patch: Partial<typeof input>) => orderReceipt([order], undefined, order.id, { ...input, ...patch }, "2026-12-03");
+  for (const amount of [0, -1, NaN, Infinity, 50.01, .001, 100000001]) assert.throws(() => receive({ amount }));
+  for (const date of ["2026-12-04", "2026-02-30", "", "03/12/2026"]) assert.throws(() => receive({ date }));
+  assert.throws(() => receive({ id: "../bad" }));
+  assert.throws(() => orderReceipt([{ ...order, status: "Orçamento" }], undefined, order.id, input, "2026-12-03"), /Confirme/);
+  assert.throws(() => orderReceipt([order], { id: "ana", name: "Ana", phone: "", archived: true }, order.id, input, "2026-12-03"));
+  assert.throws(() => orderReceipt([{ ...order, paid: 100 }], undefined, order.id, input, "2026-12-03"));
+  assert.throws(() => orderReceipt([], undefined, order.id, input, "2026-12-03"), /excluído/);
+  assert.equal(orderReceipt([{ ...order, orderKind: "collection", quantity: 0, status: "Pronto", dueDate: "" }], undefined, order.id, input, "2026-12-03").paid, 60);
+});
 
 test("the offline financial queue survives reads, isolates accounts and keeps conflicts for review", () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");

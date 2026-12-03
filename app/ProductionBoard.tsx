@@ -4,6 +4,8 @@ import { orderQuoteText } from "./order-quote";
 import NoteDialog from "./notes/NoteDialog";
 import { orderResult, type OrderCosts } from "./order-result";
 import type { OrderPayment } from "./order-follow-up";
+import type { OrderReceiptInput } from "./order-receipt";
+import OrderReceiptForm from "./OrderReceiptForm";
 import { roundMoney } from "./finance-model";
 import type { OrderAlert } from "./order-alerts";
 import type { Task } from "./notes/task-model";
@@ -29,6 +31,7 @@ type Props = {
   orderCosts: ReadonlyMap<string, OrderCosts>;
   sewingCosts: ReadonlyMap<string, number>;
   orderPayments: ReadonlyMap<string, OrderPayment[]>;
+  receiveOrder: (order: Order, input: OrderReceiptInput) => Promise<void>;
   today: string;
   alerts: Map<string, OrderAlert[]>;
   openAlert: (alert: OrderAlert) => void;
@@ -44,7 +47,7 @@ type Props = {
   openChecklist: (order: Order) => void;
 };
 
-export default function ProductionBoard({ orders, confirmCosts, orderCosts, sewingCosts, orderPayments, displayMoney, updateStatus, onCreate, editOrder, deleteOrder, openChecklist, alerts, openAlert, orderTasks, taskConnection, toggleTask, openTasks, today }: Props) {
+export default function ProductionBoard({ orders, confirmCosts, orderCosts, sewingCosts, orderPayments, receiveOrder, displayMoney, updateStatus, onCreate, editOrder, deleteOrder, openChecklist, alerts, openAlert, orderTasks, taskConnection, toggleTask, openTasks, today }: Props) {
   const [working, setWorking] = useState<Set<string>>(() => new Set());
   const [alertId, setAlertId] = useState("");
   const alertOrder = orders.find(order => order.id === alertId);
@@ -191,7 +194,7 @@ export default function ProductionBoard({ orders, confirmCosts, orderCosts, sewi
         />}
       </div>
     </NoteDialog>}
-    {selected && createPortal(<OrderDetails confirmCosts={confirmCosts} {...actionsFor(selected)} payments={orderPayments.get(selected.id) ?? []} costs={orderCosts.get(selected.id)} sewingCost={sewingCosts.get(selected.id)} error={error} displayMoney={displayMoney} close={() => setSelectedId("")} edit={() => { setSelectedId(""); editOrder(selected); }} openChecklist={() => { setSelectedId(""); openChecklist(selected); }} />, document.body)}
+    {selected && createPortal(<OrderDetails key={selected.id} receiveOrder={receiveOrder} today={today} confirmCosts={confirmCosts} {...actionsFor(selected)} payments={orderPayments.get(selected.id) ?? []} costs={orderCosts.get(selected.id)} sewingCost={sewingCosts.get(selected.id)} error={error} displayMoney={displayMoney} close={() => setSelectedId("")} edit={() => { setSelectedId(""); editOrder(selected); }} openChecklist={() => { setSelectedId(""); openChecklist(selected); }} />, document.body)}
     {drag.dragged && createPortal(<div ref={drag.preview} className="production-drag-preview" aria-hidden="true">{drag.dragged.order.customer}</div>, document.body)}
   </section>;
 }
@@ -342,7 +345,10 @@ function KanbanSelect({ label, ariaLabel, value, onChange, options }: {
   </div>;
 }
 
-function OrderDetails({ order, busy, edit, remove, move, openChecklist, displayMoney, close, error, payments, costs, sewingCost, confirmCosts }: OrderActionsProps & { move: (status: OrderStatus) => void; openChecklist: () => void; displayMoney: Props["displayMoney"]; close: () => void; error: string; payments: OrderPayment[]; costs?: OrderCosts; sewingCost?: number; confirmCosts: Props["confirmCosts"] }) {
+function OrderDetails({ order, busy: orderBusy, edit, remove, move, openChecklist, displayMoney, close, error, payments, costs, sewingCost, confirmCosts, receiveOrder, today }: OrderActionsProps & { move: (status: OrderStatus) => void; openChecklist: () => void; displayMoney: Props["displayMoney"]; close: () => void; error: string; payments: OrderPayment[]; costs?: OrderCosts; sewingCost?: number; confirmCosts: Props["confirmCosts"]; receiveOrder: Props["receiveOrder"]; today: string }) {
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const busy = orderBusy || paymentBusy;
   const [costBusy, setCostBusy] = useState(false);
   const [costError, setCostError] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
@@ -365,7 +371,7 @@ function OrderDetails({ order, busy, edit, remove, move, openChecklist, displayM
   const pricing = order.unitPrice === undefined ? null : shirtOrderPrice({ ...order, unitPrice: order.unitPrice });
   const polos = order.shirtType === "mixed" ? poloPieces(order) : 0;
   const pending = order.receivable ?? Math.max(0, order.total - order.paid);
-  return <ProductionChecklistWindow title="Detalhes do pedido" customer={order.customer} close={close}>
+  return <ProductionChecklistWindow title="Detalhes do pedido" customer={order.customer} close={() => { if (!paymentBusy) close(); }}>
     <div className="order-details-layout" data-has-photo={!!order.photoData}>
       {order.photoData && <aside className="order-details-reference"><OrderPhoto order={order} /></aside>}
       <section className="order-details-content">
@@ -381,12 +387,15 @@ function OrderDetails({ order, busy, edit, remove, move, openChecklist, displayM
           <div data-pending={pending > 0}><dt>A receber</dt><dd><MoneyText>{displayMoney(pending)}</MoneyText></dd></div>
         </dl>
         <div className="order-details-actions">
+          {order.status !== "Orçamento" && pending > 0 && <button type="button" className="primary" disabled={busy || paymentOpen} aria-expanded={paymentOpen} onClick={() => setPaymentOpen(true)}><Plus size={16} /> Adicionar pagamento</button>}
           {next && <button className="primary" disabled={busy} onClick={() => move(next)}>{next === "Entregue" ? "Marcar como entregue" : order.status === "Orçamento" ? "Confirmar pedido" : "Avançar etapa"}<ArrowRight size={16} /></button>}
           <button className="secondary" disabled={busy} onClick={edit}><Pencil size={16} /> Editar pedido</button>
-          <button type="button" className="secondary" onClick={() => void copyQuote()}><Copy size={16} /> Copiar orçamento</button>
-          {!collection && <button className="secondary" onClick={openChecklist}><ClipboardList size={16} /> Abrir lista</button>}
+          <button type="button" className="secondary" disabled={busy} onClick={() => void copyQuote()}><Copy size={16} /> Copiar orçamento</button>
+          {!collection && <button className="secondary" disabled={busy} onClick={openChecklist}><ClipboardList size={16} /> Abrir lista</button>}
         </div>
+        {paymentOpen && <OrderReceiptForm pending={pending} today={today} displayMoney={displayMoney} onBusy={setPaymentBusy} close={() => setPaymentOpen(false)} save={input => receiveOrder(order, input)} />}
         <dl className="order-details-specs">
+          {order.shirtType === "v" && <div><dt>Tipo da camisa</dt><dd>Gola V</dd></div>}
           {pricing && order.quantity > children && <div><dt>Adultas</dt><dd>{order.quantity - children} un. × {displayMoney(pricing.adult)}</dd></div>}
           {pricing && children > 0 && <div><dt>Infantis</dt><dd>{children} un. × {displayMoney(pricing.child)}</dd></div>}
           {pricing && order.shirtType === "mixed" && <div><dt>Golas</dt><dd>{order.quantity - polos} comuns · {polos} polos{polos > 0 && ` (+${displayMoney(poloSurcharge)} por polo)`}</dd></div>}

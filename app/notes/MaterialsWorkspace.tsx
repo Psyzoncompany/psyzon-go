@@ -1,7 +1,7 @@
 "use client";
 import { CountUp } from "../MotionValue";
 
-import { ArrowLeft, ArrowUpRight, Clipboard, Download, Layers, PackageCheck, Printer, Search } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarDays, Clipboard, Download, Layers, PackageCheck, Printer, Search } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { currency, decimal, type NoteMaterial } from "../notes-model";
@@ -11,7 +11,7 @@ import { Plus, Link2 } from "lucide-react";
 import { customerNameKey, localDateValue } from "../finance-model";
 import NoteDialog from "./NoteDialog";
 import PdfDownloadButton from "../PdfDownloadButton";
-import { fabricShoppingList, groupMaterialLines, materialLines, materialQuantity, materialsCsv, materialsText, materialTotals, splitMaterialOrders, type MaterialLine, type MaterialOrder, type MaterialPurchaseInput } from "./materials-model";
+import { completedMaterialsInMonth, fabricShoppingList, groupMaterialLines, materialLines, materialPurchaseMonth, materialQuantity, materialsCsv, materialsText, materialTotals, splitMaterialOrders, type MaterialLine, type MaterialOrder, type MaterialPurchaseInput } from "./materials-model";
 import "./materials.css";
 import PurchaseCostReview, { type PurchaseCostInput, type LinkedExpense } from "./PurchaseCostReview";
 import CompleteMaterialPurchase from "./CompleteMaterialPurchase";
@@ -30,9 +30,12 @@ type Props = {
   complete: (id: string, materialIds: string[], purchase?: MaterialPurchaseInput[]) => Promise<void>;
 };
 
+const monthLabel = (month: string) => month ? new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`)) : "Sem data de compra";
+
 export default function MaterialsWorkspace({ uid, targets, productionOrders, customers, saveMaterial, orders, back, openNote, complete, expenses, reviewPurchase }: Props) {
   const [entry,setEntry] = useState<{ id?: string; bindingOnly?: boolean; material?: NoteMaterial } | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [historyMonth, setHistoryMonth] = useState(() => localDateValue().slice(0, 7));
   const [query, setQuery] = useState("");
   const [supplier, setSupplier] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
@@ -43,7 +46,9 @@ export default function MaterialsWorkspace({ uid, targets, productionOrders, cus
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const pending = splitMaterialOrders(orders, false);
   const finished = splitMaterialOrders(orders, true);
-  const current = completed ? finished : pending;
+  const months = [...new Set([localDateValue().slice(0, 7), historyMonth, ...finished.flatMap(order => order.materials.map(materialPurchaseMonth))].filter(Boolean))].sort().reverse();
+  const hasUndated = finished.some(order => order.materials.some(material => !materialPurchaseMonth(material)));
+  const current = completed ? completedMaterialsInMonth(orders, historyMonth) : pending;
   const suppliers = [...new Set(current.flatMap(order => order.materials.map(item => item.supplier)))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const selectedSupplier = suppliers.includes(supplier) ? supplier : "";
   const search = customerNameKey(query);
@@ -88,6 +93,7 @@ export default function MaterialsWorkspace({ uid, targets, productionOrders, cus
         <button type="button" aria-pressed={!completed} disabled={!!busy} onClick={() => show(false)}>Pendentes <span>{pending.length}</span></button>
         <button type="button" aria-pressed={completed} disabled={!!busy} onClick={() => show(true)}>Concluídos <span>{finished.length}</span></button>
       </div>
+      {completed && <label className="materials-period"><CalendarDays size={16} aria-hidden="true" /><span>Histórico</span><select aria-label="Mês e ano dos materiais concluídos" value={historyMonth} onChange={event => { setHistoryMonth(event.target.value); setSupplier(""); setFeedback(undefined); }}>{months.map(month => <option key={month} value={month}>{monthLabel(month)}</option>)}{(hasUndated || !historyMonth) && <option value="">Sem data de compra</option>}</select></label>}
       <label className="materials-search"><Search size={16} /><input type="search" aria-label="Buscar pedidos de materiais" placeholder="Buscar pedido, cliente ou material" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <select aria-label="Filtrar pedidos por fornecedor" value={selectedSupplier} onChange={event => setSupplier(event.target.value)}><option value="">Todos os fornecedores</option>{suppliers.map(name => <option key={name}>{name}</option>)}</select>
     </div>
@@ -114,7 +120,7 @@ export default function MaterialsWorkspace({ uid, targets, productionOrders, cus
           </footer>
         </article>;
       })}
-      {!filtered.length && <div className="materials-empty"><PackageCheck size={29} /><h2>{current.length ? "Nenhum pedido encontrado" : completed ? "Nenhum pedido concluído" : "Nenhum pedido pendente"}</h2></div>}
+      {!filtered.length && <div className="materials-empty"><PackageCheck size={29} /><h2>{current.length ? "Nenhum pedido encontrado" : completed ? historyMonth ? "Nenhuma compra concluída neste período" : "Nenhuma compra sem data" : "Nenhum pedido pendente"}</h2></div>}
     </div>
     {purchaseOrder && <CompleteMaterialPurchase order={purchaseOrder} close={() => setPurchaseOrder(undefined)} save={async items => {
       await complete(purchaseOrder.id, items.map(item => item.id), items);
@@ -122,7 +128,7 @@ export default function MaterialsWorkspace({ uid, targets, productionOrders, cus
     }} />}
     {review && <PurchaseCostReview noteId={review.order.id} orderId={review.order.productionOrderId} material={review.material} expenses={expenses} save={reviewPurchase} close={() => setReview(undefined)} />}
     {entry && <MaterialEntryDialog uid={uid} targets={targets} orders={productionOrders} customers={customers} initialId={entry.id} material={entry.material} bindingOnly={entry.bindingOnly} save={saveMaterial} close={() => setEntry(null)} />}
-    {exportOpen && <MaterialsExport lines={allLines} title={completed ? "Planejamento dos materiais concluídos" : "Materiais pendentes"} close={() => setExportOpen(false)} />}
+    {exportOpen && <MaterialsExport lines={allLines} title={completed ? `Planejamento dos materiais concluídos · ${monthLabel(historyMonth)}` : "Materiais pendentes"} close={() => setExportOpen(false)} />}
     {shoppingOpen && <NoteDialog title="Compras por fornecedor" close={() => setShoppingOpen(false)} wide>
       <div className="materials-shopping">
         {shopping.length ? <>

@@ -140,6 +140,23 @@ export function splitMaterialOrders(orders: MaterialOrder[], completed: boolean)
   });
 }
 
+export function materialPurchaseMonth(material: Pick<NoteMaterial, "purchaseDate">): string {
+  const date = material.purchaseDate;
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
+  const parsed = new Date(`${date}T12:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date.slice(0, 7) : "";
+}
+
+// An order can contain purchases from different months. Filter individual items,
+// keeping its original ID so reviews and reopening still update the right note.
+export function completedMaterialsInMonth(orders: MaterialOrder[], month: string): MaterialOrder[] {
+  const latestDate = (order: MaterialOrder) => order.materials.reduce((latest, material) => materialPurchaseMonth(material) && material.purchaseDate! > latest ? material.purchaseDate! : latest, "");
+  return splitMaterialOrders(orders, true).flatMap(order => {
+    const materials = order.materials.filter(material => materialPurchaseMonth(material) === month);
+    return materials.length ? [{ ...order, materials: [...materials].sort((a, b) => (b.purchaseDate ?? "").localeCompare(a.purchaseDate ?? "")) }] : [];
+  }).sort((a, b) => latestDate(b).localeCompare(latestDate(a)) || a.title.localeCompare(b.title, "pt-BR"));
+}
+
 export function updatePurchasedMaterials(materials: Pick<NoteMaterial, "id">[], previous: string[] | undefined, ids: string[], completed: boolean) {
   const selected = new Set(ids);
   const purchased = new Set(previous);

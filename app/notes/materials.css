@@ -14,6 +14,9 @@
 .materials-tabs button { padding: 6px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; font-size: 11px; }
 .materials-tabs button[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue); font-weight: 700; }
 .materials-tabs span { margin-left: 3px; font-size: 10px; }
+.materials-period { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; color: var(--muted); font-size: 11px; }
+.materials-period > svg { flex: none; color: var(--blue); }
+.materials-period select { min-width: 0; text-transform: capitalize; }
 .materials-search { display: flex; align-items: center; gap: 7px; flex: 1 1 210px; max-width: 410px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted); }
 .materials-search svg { flex-shrink: 0; }
 .materials-search input { width: 100%; min-width: 0; min-height: 34px; border: 0; background: transparent; color: var(--text); font-size: 11px; }
@@ -49,6 +52,8 @@
 .materials-export-actions + .materials-feedback { margin: 0 16px 10px; }
 .materials-report { display: none; }
 @media screen and (max-width: 600px) {
+  .materials-period { flex: 1 1 190px; }
+  .materials-period select { flex: 1; width: 0; }
   .materials-heading { align-items: flex-start; }
   .materials-heading p { font-size: 11px; }
   .materials-heading .primary { gap: 4px; padding-inline: 7px; }

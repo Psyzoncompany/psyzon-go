@@ -6,7 +6,7 @@ import test from "node:test";
 import { block, calculateMaterial, exportNote, newDraft, readDocument, recalculateMaterial, serializeDraft, toDraft, type NoteMaterial } from "../app/notes-model";
 import { NoteSaveQueue } from "../app/notes-save-queue";
 import { parseProductionOrder, sampleProductionOrder } from "../app/production-checklist";
-import { confirmMaterialPurchase, materialLines, materialPurchaseSnapshot, materialsCsv, materialsText, materialTotals, splitMaterialOrders, updatePurchasedMaterials } from "../app/notes/materials-model";
+import { completedMaterialsInMonth, confirmMaterialPurchase, materialLines, materialPurchaseMonth, materialPurchaseSnapshot, materialsCsv, materialsText, materialTotals, splitMaterialOrders, updatePurchasedMaterials } from "../app/notes/materials-model";
 import { fabricHistoryEntry } from "../app/history-model";
 import { indexOrderTasks } from "../app/notes/task-model";
 import { checklistCompletion } from "../app/completion-feedback";
@@ -115,6 +115,41 @@ test("product photos persist separately from checklist text and can be removed",
 });
 
 const material: NoteMaterial = { id: "pv-1", supplier: "Atual Têxtil", fabricType: "PV", color: "Azul celeste", collarColor: "Branco", fabricKg: 3.93, fabricCost: 172.527, collarType: "common", ribanaKg: .2, ribanaCost: 10.6, ribanaPricePerKg: 53, poloUnits: 0, totalCost: 183.127 };
+
+test("completed material history separates individual purchases by month and year without moving undated records", () => {
+  const items = [
+    { ...material, id: "nov", purchaseDate: "2026-11-30", actualCost: 100 },
+    { ...material, id: "dec", purchaseDate: "2026-12-01", actualCost: 200 },
+    { ...material, id: "old", purchaseDate: "2025-12-01", actualCost: 300 },
+    { ...material, id: "undated" },
+    { ...material, id: "invalid", purchaseDate: "2026-02-31" },
+    { ...material, id: "pending", purchaseDate: "2026-12-01" },
+  ];
+  const order = { id: "note", title: "Compras", client: "Ana", materials: items, purchasedIds: items.slice(0, -1).map(item => item.id) };
+  const original = JSON.stringify(order);
+  for (const [month, ids] of [["2026-11", ["nov"]], ["2026-12", ["dec"]], ["2025-12", ["old"]], ["", ["invalid", "undated"]]] as const) {
+    const result = completedMaterialsInMonth([order], month);
+    assert.equal(result[0].id, "note");
+    assert.deepEqual(result.flatMap(item => item.materials.map(material => material.id)).sort(), [...ids].sort());
+  }
+  assert.equal(completedMaterialsInMonth([order], "2026-12")[0].materials.reduce((sum, item) => sum + (item.actualCost ?? 0), 0), 200);
+  assert.deepEqual(completedMaterialsInMonth([order], "2027-01"), []);
+  assert.equal(materialPurchaseMonth({ purchaseDate: "2024-02-29" }), "2024-02");
+  assert.equal(materialPurchaseMonth({ purchaseDate: "2025-02-29" }), "");
+  assert.equal(materialPurchaseMonth({ purchaseDate: "2026-12-01T00:00:00Z" }), "");
+  assert.equal(JSON.stringify(order), original);
+  const reopened = { ...order, purchasedIds: updatePurchasedMaterials(items, order.purchasedIds, ["dec"], false) };
+  assert.deepEqual(completedMaterialsInMonth([reopened], "2026-12"), []);
+  assert.equal(completedMaterialsInMonth([reopened], "2026-11")[0].materials[0].id, "nov");
+});
+
+test("completed material history shows the latest purchase first within its period", () => {
+  const order = { id: "note", title: "Compras", client: "Ana", materials: [{ ...material, id: "early", purchaseDate: "2026-12-01" }, { ...material, id: "later", purchaseDate: "2026-12-03" }], purchasedIds: ["early", "later"] };
+  const older = { ...order, id: "other", materials: [{ ...material, id: "middle", purchaseDate: "2026-12-02" }], purchasedIds: ["middle"] };
+  const result = completedMaterialsInMonth([older, order], "2026-12");
+  assert.deepEqual(result.map(item => item.id), ["note", "other"]);
+  assert.deepEqual(result[0].materials.map(item => item.id), ["later", "early"]);
+});
 
 test("confirming purchases records real quantities and cost while retaining the plan", () => {
   const input = { id: material.id, expected: materialPurchaseSnapshot(material), fabricKg: 4.5, collarQuantity: 0.3, amount: 190.01 };

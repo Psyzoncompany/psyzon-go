@@ -19,29 +19,32 @@ const feedbackStyles = `
     transition: scale 260ms cubic-bezier(.22,1.35,.36,1), background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 220ms ease, translate 220ms ease, transform 220ms ease, opacity 160ms ease, filter 180ms ease;
   }
   ${focusable}[data-control-size="icon"] { --control-hover-scale: 1.12; }
-  ${focusable}[data-control-size="wide"] { --control-hover-scale: 1.008; --control-hover-lift: 0px; }
+  /* Rows and scrollable navigation keep their painted surface inside its container. */
+  ${focusable}[data-control-size="wide"],
+  ${focusable}:is(.sidebar nav button, .mobile-nav > button, .console-launcher button, .kanban-card-open, .finance-row, .atelier-finance-list button) { --control-hover-scale: 1; --control-hover-lift: 0px; }
+  ${focusable}:is(.brand, .section-title button, .console-launcher button) { border-radius: 10px; }
   ${focusable}:is(.kanban-alert-button[data-pending="true"], .checklist-warning-button) { --control-hover-accent: var(--yellow, var(--blue)); }
   ${focusable}:is(.danger, .danger-button, .dtf-delete, .sewing-delete-link) { --control-hover-accent: var(--red, var(--blue)); }
-  ${focusable} > svg { transition: scale 180ms cubic-bezier(.22,1,.36,1); }
+  ${focusable} > svg,
+  ${focusable} > .console-tile > svg { transition: scale 180ms cubic-bezier(.22,1,.36,1); }
   ${focusable}:focus-visible {
     scale: var(--control-hover-scale);
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--control-hover-accent) 18%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--control-hover-accent) 32%, transparent);
   }
+  ${focusable}:is(.sidebar nav button, .mobile-nav > button, .console-launcher button):focus-visible { outline-offset: -3px; }
   ${focusable}:active { scale: .955; transition-duration: 90ms; }
 }
 @media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   ${hoverable}:hover:not(:active) {
     scale: var(--control-hover-scale);
     translate: 0 var(--control-hover-lift);
-    box-shadow: 0 5px 16px color-mix(in srgb, var(--control-hover-accent) 20%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--control-hover-accent) 30%, transparent);
   }
   ${hoverable}[data-control-size="icon"]:hover:not(:active) {
     background-color: color-mix(in srgb, var(--control-hover-accent) 12%, var(--card, transparent));
     color: var(--control-hover-accent);
   }
-  ${hoverable}:hover > svg { scale: 1.08; }
-  /* Native Safari selects do not paint CSS box shadows; retain their native menu. */
-  ${hoverable}:is(select):hover:not(:active) { filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--control-hover-accent) 30%, transparent)); }
+  ${hoverable}:is([data-control-size="wide"], .sidebar nav button, .mobile-nav > button, .console-launcher button, .finance-row, .atelier-finance-list button):hover:not(:active) { filter: brightness(1.06); }
+  ${hoverable}:hover > svg,
+  ${hoverable}:hover > .console-tile > svg { scale: 1.08; }
 }
 `;
 
@@ -117,15 +120,15 @@ function installFeedback(doc: Document) {
     recent.set(control, { at: now, forwarded: event.type === "keydown" || !direct });
     animations.get(control)?.cancel();
     const style = host.getComputedStyle(control);
-    const shadow = style.boxShadow === "none" ? "" : style.boxShadow + ", ";
-    const accent = style.getPropertyValue("--control-hover-accent").trim() || style.getPropertyValue("--blue").trim() || style.getPropertyValue("--accent").trim() || style.color;
+    const filter = style.filter === "none" ? "" : style.filter + " ";
     try {
-      // Shadow feedback leaves transforms, swipe gestures and fixed panels intact.
+      // Brighten the existing artwork instead of drawing a rectangular ring around it.
+      // This also stays inside clipped rows and preserves transforms and swipe gestures.
       const animation = control.animate([
-        { boxShadow: `${shadow}0 0 0 0 color-mix(in srgb, ${accent} 36%, transparent)`, offset: 0 },
-        { boxShadow: `${shadow}0 0 0 4px color-mix(in srgb, ${accent} 18%, transparent)`, offset: .4 },
-        { boxShadow: `${shadow}0 0 0 7px transparent`, offset: 1 },
-      ], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+        { filter: `${filter}brightness(1)`, offset: 0 },
+        { filter: `${filter}brightness(1.16)`, offset: .35 },
+        { filter: `${filter}brightness(1)`, offset: 1 },
+      ], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" });
       animations.set(control, animation);
       const finish = () => { if (animations.get(control) === animation) animations.delete(control); };
       animation.finished.then(finish, finish);

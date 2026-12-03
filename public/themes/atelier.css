@@ -226,6 +226,7 @@
 
   .atelier-finance-list { padding: 3px 15px 0; }
   .atelier-finance-list button {
+    border-radius: 10px;
     width: 100%;
     display: grid;
     grid-template-columns: 20px minmax(0,1fr) minmax(0,52%) 14px;

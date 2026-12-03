@@ -2,8 +2,21 @@
   .kanban-heading-title { display: flex; align-items: center; gap: 16px; min-width: 0; }
   .kanban-heading-icon { display: grid; place-items: center; flex: 0 0 56px; height: 56px; border-radius: 18px; color: var(--blue); background: var(--blue-soft); }
   .kanban-tools { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 10px; }
-  .kanban-tools label { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; font-size: 12px; color: var(--muted); }
-  .kanban-tools select { min-width: 0; max-width: 120px; min-height: 32px; border: 0; background: transparent; color: var(--text); font: inherit; }
+  .kanban-select { position: relative; min-width: 0; }
+  .kanban-select[data-open="true"] { z-index: 30; }
+  .kanban-tools .kanban-select-trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; color: var(--text); font-size: 14px; cursor: pointer; }
+  .kanban-select-label { color: var(--muted); }
+  .kanban-select-value { white-space: nowrap; }
+  .kanban-select-trigger > svg { flex-shrink: 0; color: var(--muted); }
+  .kanban-tools .kanban-select-trigger[aria-expanded="true"] { border-color: var(--blue); }
+  .kanban-tools .kanban-select-trigger:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+  .kanban-select-menu { position: absolute; top: calc(100% + 8px); right: 0; min-width: max(100%,160px); padding: 6px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: var(--shadow), 0 8px 24px color-mix(in srgb,var(--text) 12%,transparent); }
+  .kanban-tools .kanban-select-menu > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 40px; padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text); text-align: left; font-size: 14px; cursor: pointer; }
+  .kanban-select-menu > button > svg { visibility: hidden; flex-shrink: 0; }
+  .kanban-select-menu > button[aria-selected="true"] > svg { visibility: visible; }
+  .kanban-tools .kanban-select-menu > button:is(:hover,:focus-visible,[aria-selected="true"]) { background: var(--blue-soft); color: var(--blue); }
+  .kanban-tools .kanban-select-menu > button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .kanban-tools > .primary { min-height: 48px; border-radius: 16px; }
   :root[data-ui-theme] .app-shell[data-layout="premium"] .production-kanban { grid-template-columns: repeat(4,minmax(220px,1fr)); gap: 14px; }
   :root[data-ui-theme] .app-shell[data-layout="premium"] .production-lane { min-height: 430px; padding: 14px; border-radius: 22px; }
   :root[data-ui-theme] .app-shell[data-layout="premium"] .production-lane > header { padding: 4px 4px 16px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
@@ -70,7 +83,8 @@
     .kanban-heading-icon { flex-basis: 44px; height: 44px; border-radius: 14px; }
     .production-heading { flex-wrap: wrap; }
     .kanban-tools { width: 100%; justify-content: start; }
-    .kanban-tools label { flex: 1; justify-content: space-between; }
+    .kanban-select { flex: 1; }
+    .kanban-tools .kanban-select-trigger { gap: 6px; }
     .kanban-tools .primary { width: 100%; }
     .kanban-card-actions button { min-width: 36px; min-height: 40px; }
     .kanban-card-copy b { padding-right: 102px; }

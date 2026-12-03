@@ -13,7 +13,7 @@ import { CountUp } from "./MotionValue";
 
 import Image from "next/image";
 import { AlertTriangle, ArrowRight, Camera, Check, ChevronDown, ClipboardList, Copy, GripVertical, ImageIcon, CalendarDays, Shirt, MoreHorizontal, PackageOpen, Layers, MessageCircle, Pencil, Plus, Trash2 } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { urgentOrder, dueLabel, dueTone, nextOrderStatus, orderDtfStatus, orderStages, orderStatuses, specialOrderLabels, productionStages, type Order, type OrderStatus } from "./order-model";
 import ProductionChecklistWindow from "./ProductionChecklistWindow";
@@ -116,7 +116,11 @@ export default function ProductionBoard({ orders, confirmCosts, orderCosts, sewi
   return <section className="production-workspace" onPointerMove={drag.move} onPointerUp={drag.end} onPointerCancel={drag.end} onLostPointerCapture={drag.end}>
     <header className="production-heading">
       <div className="kanban-heading-title"><span className="kanban-heading-icon"><Layers size={26} /></span><div><TypedHeading>Produção</TypedHeading><p>{orders.length - deliveredCount - collections.length} em andamento <span>·</span> {deliveredCount} {deliveredCount === 1 ? "entregue" : "entregues"}</p></div></div>
-      <div className="kanban-tools"><label>Organizar<select aria-label="Organizar pedidos" value={sort} onChange={event => setSort(event.target.value)}><option value="deadline">Prazo</option><option value="customer">Cliente</option></select></label><label>Filtros<select aria-label="Filtrar pedidos" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">Todos</option><option value="late">Atrasados</option></select></label><button className="primary" onClick={onCreate}><Plus size={17} /> Novo pedido</button></div>
+      <div className="kanban-tools">
+        <KanbanSelect label="Organizar" ariaLabel="Organizar pedidos" value={sort} onChange={setSort} options={[{ value: "deadline", label: "Prazo" }, { value: "customer", label: "Cliente" }]} />
+        <KanbanSelect label="Filtros" ariaLabel="Filtrar pedidos" value={filter} onChange={setFilter} options={[{ value: "all", label: "Todos" }, { value: "late", label: "Atrasados" }]} />
+        <button className="primary" onClick={onCreate}><Plus size={17} /> Novo pedido</button>
+      </div>
     </header>
     {error && <p className="form-error" role="alert">{error}</p>}
     <label className="production-stage-jump">Ir para etapa
@@ -276,6 +280,66 @@ function OrderPaymentHistory({ order, payments, displayMoney }: { order: Order; 
     {difference > 0 && <p>Valor recebido sem parcela vinculada <strong><MoneyText>{displayMoney(difference)}</MoneyText></strong></p>}
     {difference < 0 && <p>Os lançamentos vinculados excedem o valor recebido do pedido em <strong><MoneyText>{displayMoney(-difference)}</MoneyText></strong>.</p>}
   </section>;
+}
+
+function KanbanSelect({ label, ariaLabel, value, onChange, options }: {
+  label: string;
+  ariaLabel: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const items = useRef<Array<HTMLButtonElement | null>>([]);
+  const selected = Math.max(0, options.findIndex(option => option.value === value));
+
+  useEffect(() => {
+    if (!open) return;
+    items.current[selected]?.focus();
+    function closeOutside(event: globalThis.PointerEvent) {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open, selected]);
+
+  function menuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const index = items.current.findIndex(item => item === document.activeElement);
+    let next = index;
+    if (event.key === "ArrowDown") next = (index + 1) % options.length;
+    else if (event.key === "ArrowUp") next = (index - 1 + options.length) % options.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = options.length - 1;
+    else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+      return;
+    } else return;
+    event.preventDefault();
+    items.current[next]?.focus();
+  }
+
+  return <div ref={root} className="kanban-select" data-open={open} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }}>
+    <button ref={trigger} type="button" className="kanban-select-trigger" aria-label={`${ariaLabel}: ${options[selected].label}`} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(current => !current)} onKeyDown={event => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); }
+    }}>
+      <span className="kanban-select-label">{label}</span><span className="kanban-select-value">{options[selected].label}</span><ChevronDown size={16} aria-hidden="true" />
+    </button>
+    {open && <div id={id} className="kanban-select-menu" role="listbox" aria-label={ariaLabel} onKeyDown={menuKeyDown}>
+      {options.map((option, index) => <button key={option.value} ref={element => { items.current[index] = element; }} type="button" role="option" aria-selected={option.value === value} tabIndex={-1} onClick={() => {
+        onChange(option.value);
+        setOpen(false);
+        trigger.current?.focus();
+      }}>{option.label}<Check size={15} aria-hidden="true" /></button>)}
+    </div>}
+  </div>;
 }
 
 function OrderDetails({ order, busy, edit, remove, move, openChecklist, displayMoney, close, error, payments, costs, sewingCost, confirmCosts }: OrderActionsProps & { move: (status: OrderStatus) => void; openChecklist: () => void; displayMoney: Props["displayMoney"]; close: () => void; error: string; payments: OrderPayment[]; costs?: OrderCosts; sewingCost?: number; confirmCosts: Props["confirmCosts"] }) {

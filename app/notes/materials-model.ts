@@ -204,6 +204,17 @@ export function materialsText(lines: MaterialLine[], title: string, prices: bool
   ]), ...(prices ? ["", `TOTAL: ${currency(materialTotals(lines).cost)}`] : [])].join("\n");
 }
 
+export function supplierMaterialQuote(lines: MaterialLine[]) {
+  return ["Olá! Gostaria de confirmar este orçamento:", ...groupMaterialLines(lines).flatMap(([supplier, items]) => [
+    "", `*${supplier}*`,
+    ...items.flatMap(item => [
+      `• ${item.material} · ${item.color} — ${materialQuantity(item)}`,
+      `  ${currency(item.price)}/${item.unit} · Subtotal: ${currency(item.cost)}`,
+    ]),
+    `*Total estimado: ${currency(materialTotals(items).cost)}*`,
+  ]), "", "Pode confirmar os valores e a disponibilidade dos materiais?"].join("\n");
+}
+
 export function materialsCsv(lines: MaterialLine[], prices: boolean) {
   const cell = (value: string) => `"${(/^\s*[=+@-]|^[\t\r\n]/.test(value) ? `'${value}` : value).replaceAll('"', '""')}"`;
   const number = (value: number) => value.toFixed(2).replace(".", ",");

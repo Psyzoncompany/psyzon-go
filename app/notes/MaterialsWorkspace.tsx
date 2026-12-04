@@ -1,8 +1,8 @@
 "use client";
 import { CountUp } from "../MotionValue";
 
-import { ArrowLeft, ArrowUpRight, CalendarDays, Clipboard, Download, Layers, PackageCheck, Printer, Search } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Clipboard, Copy, Download, Layers, PackageCheck, Printer, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { currency, decimal, type NoteMaterial } from "../notes-model";
 import MaterialEntryDialog from "./MaterialEntryDialog";
@@ -11,7 +11,7 @@ import { Plus, Link2 } from "lucide-react";
 import { customerNameKey, localDateValue } from "../finance-model";
 import NoteDialog from "./NoteDialog";
 import PdfDownloadButton from "../PdfDownloadButton";
-import { completedMaterialsInMonth, fabricShoppingList, groupMaterialLines, materialLines, materialPurchaseMonth, materialQuantity, materialsCsv, materialsText, materialTotals, splitMaterialOrders, type MaterialLine, type MaterialOrder, type MaterialPurchaseInput } from "./materials-model";
+import { completedMaterialsInMonth, fabricShoppingList, groupMaterialLines, materialLines, materialPurchaseMonth, materialQuantity, materialsCsv, materialsText, materialTotals, splitMaterialOrders, supplierMaterialQuote, type MaterialLine, type MaterialOrder, type MaterialPurchaseInput } from "./materials-model";
 import "./materials.css";
 import PurchaseCostReview, { type PurchaseCostInput, type LinkedExpense } from "./PurchaseCostReview";
 import CompleteMaterialPurchase from "./CompleteMaterialPurchase";
@@ -39,6 +39,8 @@ export default function MaterialsWorkspace({ uid, targets, productionOrders, cus
   const [query, setQuery] = useState("");
   const [supplier, setSupplier] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  const [quote, setQuote] = useState<{ orderId: string; lines: MaterialLine[] }>();
+  const [copiedQuote, setCopiedQuote] = useState("");
   const [review, setReview] = useState<{ order: MaterialOrder; material: NoteMaterial }>();
   const [purchaseOrder, setPurchaseOrder] = useState<MaterialOrder>();
   const [shoppingOpen, setShoppingOpen] = useState(false);
@@ -58,6 +60,21 @@ export default function MaterialsWorkspace({ uid, targets, productionOrders, cus
   const actualTotal = (items: NoteMaterial[]) => items.reduce((sum, item) => sum + (item.actualCost === undefined ? 0 : item.actualCost + (item.purchaseFreight ?? 0)), 0);
   const unreviewed = filtered.flatMap(order => order.materials).filter(item => item.actualCost === undefined).length;
   const shopping = shoppingOpen ? fabricShoppingList(orders, productionOrders) : [];
+
+  useEffect(() => {
+    if (!copiedQuote) return;
+    const timer = setTimeout(() => setCopiedQuote(""), 2400);
+    return () => clearTimeout(timer);
+  }, [copiedQuote]);
+
+  async function copyQuote(order: MaterialOrder) {
+    const lines = materialLines(order, false);
+    if (groupMaterialLines(lines).length !== 1) { setQuote({ orderId: order.id, lines }); return; }
+    try {
+      await navigator.clipboard.writeText(supplierMaterialQuote(lines));
+      setCopiedQuote(order.id);
+    } catch { setQuote({ orderId: order.id, lines }); }
+  }
 
   function show(next: boolean) {
     setCompleted(next);
@@ -110,6 +127,9 @@ export default function MaterialsWorkspace({ uid, targets, productionOrders, cus
           {completed && (order.extraFabricKg ?? 0) > 0 && <p className="materials-extra-forecast">Previsão adicional de malha · {decimal(order.extraFabricKg ?? 0)} kg</p>}
           <footer>
             <div className="materials-order-actions">
+              {!completed && <button type="button" className="secondary" onClick={() => void copyQuote(order)} aria-label={`Copiar orçamento de ${order.title}`}>
+                {copiedQuote === order.id ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}<span aria-live="polite">{copiedQuote === order.id ? "Copiado!" : "Copiar orçamento"}</span>
+              </button>}
               <button type="button" className="secondary" onClick={() => setEntry({id:order.id})}><Plus size={14} /> Adicionar material</button>
               <button type="button" className="secondary" title={linked ? "Editar vínculo" : undefined} aria-haspopup="dialog" onClick={() => setEntry({id:order.id,bindingOnly:true})}><Link2 size={14} aria-hidden="true" /> {linked ? "Vinculado" : "Vincular pedido / cliente"}</button>
               {completed
@@ -128,6 +148,7 @@ export default function MaterialsWorkspace({ uid, targets, productionOrders, cus
     }} />}
     {review && <PurchaseCostReview noteId={review.order.id} orderId={review.order.productionOrderId} material={review.material} expenses={expenses} save={reviewPurchase} close={() => setReview(undefined)} />}
     {entry && <MaterialEntryDialog uid={uid} targets={targets} orders={productionOrders} customers={customers} initialId={entry.id} material={entry.material} bindingOnly={entry.bindingOnly} save={saveMaterial} close={() => setEntry(null)} />}
+    {quote && <MaterialQuoteDialog lines={quote.lines} close={() => setQuote(undefined)} copied={() => { setCopiedQuote(quote.orderId); setQuote(undefined); }} />}
     {exportOpen && <MaterialsExport lines={allLines} title={completed ? `Planejamento dos materiais concluídos · ${monthLabel(historyMonth)}` : "Materiais pendentes"} close={() => setExportOpen(false)} />}
     {shoppingOpen && <NoteDialog title="Compras por fornecedor" close={() => setShoppingOpen(false)} wide>
       <div className="materials-shopping">
@@ -144,6 +165,23 @@ export default function MaterialsWorkspace({ uid, targets, productionOrders, cus
       </div>
     </NoteDialog>}
   </section>;
+}
+
+function MaterialQuoteDialog({ lines, close, copied }: { lines: MaterialLine[]; close: () => void; copied: () => void }) {
+  const groups = groupMaterialLines(lines);
+  const [supplier, setSupplier] = useState(groups[0]?.[0] ?? "");
+  const [notice, setNotice] = useState("");
+  const text = supplierMaterialQuote(lines.filter(line => line.supplier === supplier));
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); copied(); }
+    catch { setNotice("Selecione o texto abaixo para copiar."); }
+  }
+  return <NoteDialog title="Copiar orçamento" close={close}>
+    <div className="materials-export-options"><label>Fornecedor<select aria-label="Fornecedor do orçamento" value={supplier} onChange={event => { setSupplier(event.target.value); setNotice(""); }}>{groups.map(([name]) => <option key={name}>{name}</option>)}</select></label></div>
+    <textarea className="materials-export-preview" aria-label="Orçamento para o fornecedor" value={text} readOnly onFocus={event => event.currentTarget.select()} />
+    {notice && <p className="materials-feedback materials-quote-notice" role="status">{notice}</p>}
+    <footer className="materials-export-actions"><button type="button" className="primary" onClick={() => void copy()}><Copy size={16} aria-hidden="true" />Copiar orçamento</button></footer>
+  </NoteDialog>;
 }
 
 function MaterialTable({ lines, prices, report = false }: { lines: MaterialLine[]; prices: boolean; report?: boolean }) {

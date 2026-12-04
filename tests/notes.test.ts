@@ -6,7 +6,7 @@ import test from "node:test";
 import { block, calculateMaterial, exportNote, newDraft, readDocument, recalculateMaterial, serializeDraft, toDraft, type NoteMaterial } from "../app/notes-model";
 import { NoteSaveQueue } from "../app/notes-save-queue";
 import { parseProductionOrder, sampleProductionOrder } from "../app/production-checklist";
-import { completedMaterialsInMonth, confirmMaterialPurchase, materialLines, materialPurchaseMonth, materialPurchaseSnapshot, materialsCsv, materialsText, materialTotals, splitMaterialOrders, updatePurchasedMaterials } from "../app/notes/materials-model";
+import { completedMaterialsInMonth, confirmMaterialPurchase, materialLines, materialPurchaseMonth, materialPurchaseSnapshot, materialsCsv, materialsText, materialTotals, splitMaterialOrders, supplierMaterialQuote, updatePurchasedMaterials } from "../app/notes/materials-model";
 import { fabricHistoryEntry } from "../app/history-model";
 import { indexOrderTasks } from "../app/notes/task-model";
 import { checklistCompletion } from "../app/completion-feedback";
@@ -115,6 +115,26 @@ test("product photos persist separately from checklist text and can be removed",
 });
 
 const material: NoteMaterial = { id: "pv-1", supplier: "Atual Têxtil", fabricType: "PV", color: "Azul celeste", collarColor: "Branco", fabricKg: 3.93, fabricCost: 172.527, collarType: "common", ribanaKg: .2, ribanaCost: 10.6, ribanaPricePerKg: 53, poloUnits: 0, totalCost: 183.127 };
+
+test("supplier quotes preserve estimated quantities and prices without sharing internal client details", () => {
+  const order = { id: "private-id", title: "Referência interna", client: "Nome privado", materials: [{ ...material, color: "BRANCA", collarColor: "BRANCA", fabricKg: 9.57, fabricCost: 334.09, fabricPricePerKg: 34.90, ribanaKg: .48, ribanaCost: 25.37, totalCost: 359.46 }] };
+  const lines = materialLines(order, false);
+  const original = JSON.stringify(lines);
+  const text = supplierMaterialQuote(lines);
+  assert.match(text, /Atual Têxtil/);
+  assert.match(text, /Malha PV · BRANCA — 9,57 kg/);
+  assert.match(text, /Ribana · BRANCA — 0,48 kg/);
+  assert.match(text, /34,90\/kg/);
+  assert.match(text, /53,00\/kg/);
+  assert.match(text, /Total estimado: R\$\s359,46/);
+  assert.match(text, /confirmar os valores e a disponibilidade/);
+  assert.doesNotMatch(text, /Nome privado|Referência interna|private-id/);
+  assert.equal(JSON.stringify(lines), original);
+  const other = materialLines({ ...order, materials: [{ ...material, supplier: "Costa Rica", collarType: "polo", poloUnits: 3, poloCost: 9, poloPricePerUnit: 3 }] });
+  const separate = supplierMaterialQuote(other);
+  assert.match(separate, /Gola polo \+ punho · Branco — 3 conj\./);
+  assert.doesNotMatch(separate, /Atual Têxtil|359,46/);
+});
 
 test("completed material history separates individual purchases by month and year without moving undated records", () => {
   const items = [

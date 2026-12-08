@@ -46,6 +46,17 @@ test("order total adjustments accept bounded numeric values only for priced orde
   await assertFails(updateDoc(doc(environment.authenticatedContext("other-user").firestore(), ref.path), { totalAdjustment: 1 }));
 });
 
+test("linked manual quantity baselines are owner-only and validate child and total counts", async () => {
+  const db = environment.authenticatedContext("manual-counts").firestore();
+  const ref = doc(db, "users/manual-counts/orders/one");
+  await assertSucceeds(setDoc(ref, { ...validOrder(), quantityOverride: { checklistQuantity: 39, checklistChildQuantity: 12 } }));
+  for (const quantityOverride of [{}, { checklistQuantity: 0, checklistChildQuantity: 0 }, { checklistQuantity: 39, checklistChildQuantity: 40 }, { checklistQuantity: 39, checklistChildQuantity: -1 }, { checklistQuantity: 39.5, checklistChildQuantity: 1 }, { checklistQuantity: 39, checklistChildQuantity: 1, extra: true }]) await assertFails(updateDoc(ref, { quantityOverride }));
+  await assertFails(updateDoc(doc(environment.authenticatedContext("other").firestore(), ref.path), { quantity: 20 }));
+  await assertSucceeds(updateDoc(ref, { quantity: 20, childQuantity: 3 }));
+  await assertSucceeds(updateDoc(ref, { quantityOverride: null }));
+  await assertSucceeds(setDoc(doc(db, "users/manual-counts/orders/full"), { ...validOrder(), quantity: 42, childQuantity: 10, total: 1630, paid: 728, status: "Produção", shirtType: "standard", poloQuantity: null, unitPrice: 40, childUnitPrice: 35, totalAdjustment: 0, pricingMode: "manual", dtfStatus: "none", photoData: "", dtfCost: null, otherCost: null, paymentDueDate: null, deliveredAt: null, quantityOverride: { checklistQuantity: 39, checklistChildQuantity: 12 } }));
+});
+
 test("repair and collection orders enforce their own quantities and stages", async () => {
   const db = environment.authenticatedContext("special-orders").firestore();
   const repair = doc(db, "users/special-orders/orders/repair");

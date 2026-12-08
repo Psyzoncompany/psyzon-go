@@ -41,6 +41,7 @@ export type Order = {
   childQuantity?: number;
   checklistChildQuantity?: number;
   checklistQuantity?: number;
+  quantityOverride?: { checklistQuantity: number; checklistChildQuantity: number } | null;
   checklistPoloQuantity?: number;
   total: number;
   paid: number;

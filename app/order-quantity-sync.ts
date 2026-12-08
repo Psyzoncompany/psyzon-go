@@ -44,17 +44,26 @@ export function synchronizedOrderQuantities(
   }
   return orders.map((order) => {
     if (order.orderKind === "collection") return order;
-    const { checklistPoloQuantity: _previousCollars, ...registered } = order;
+    const registered = { ...order };
+    delete registered.checklistPoloQuantity;
     const checklist = collars.get(order.id);
+    const manualQuantity = !!order.quantityOverride && order.quantityOverride.checklistQuantity === counts.get(order.id)
+      && order.quantityOverride.checklistChildQuantity === children.get(order.id);
+    const quantity = manualQuantity ? order.quantity : counts.get(order.id) ?? order.quantity;
     const fallbackPolos = poloPieces({ ...order, quantity: counts.get(order.id) ?? order.quantity });
-    const checklistPoloQuantity = checklist?.rows.filter((row, index) =>
+    let checklistPoloQuantity = checklist?.rows.filter((row, index) =>
       (row.collar ?? checklist.defaultCollar ?? (index < fallbackPolos ? "polo" : "common")) === "polo").length;
+    if (manualQuantity && checklistPoloQuantity !== undefined) {
+      const extra = Math.max(0, quantity - checklist!.rows.length);
+      const extraPolo = (checklist!.defaultCollar ?? (order.shirtType === "polo" ? "polo" : "common")) === "polo" ? extra : 0;
+      checklistPoloQuantity = Math.min(quantity, checklistPoloQuantity + extraPolo);
+    }
     const effective = counts.has(order.id)
       ? {
           ...registered,
-          quantity: counts.get(order.id)!,
+          quantity,
           checklistQuantity: counts.get(order.id)!,
-          childQuantity: children.get(order.id)!,
+          childQuantity: manualQuantity ? Math.min(order.childQuantity ?? 0, quantity) : children.get(order.id)!,
           checklistChildQuantity: children.get(order.id)!,
           ...(checklistPoloQuantity !== undefined ? { checklistPoloQuantity } : {}),
         }

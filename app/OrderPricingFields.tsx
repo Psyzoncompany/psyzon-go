@@ -90,7 +90,7 @@ export default function OrderPricingFields({ order, editChecklist = false }: { o
         value={automatic ? "quantity" : "manual"}
       />
       <input type="hidden" name="totalAdjustment" value={price === "" ? 0 : adjustment} />
-      {checklistLinked && <div className="order-checklist-quantity"><span id={quantityHelpId}>Quantidades vinculadas à checklist</span>{editChecklist && <button type="button" onClick={editLinkedQuantities} className="secondary" title="Salva as alterações e abre a checklist"><ListChecks size={16} aria-hidden="true" />Editar quantidades</button>}</div>}
+      {checklistLinked && <div className="order-checklist-quantity"><span id={quantityHelpId}>Checklist: {order.checklistQuantity} peças · {order.checklistChildQuantity ?? 0} infantis</span>{editChecklist && <button type="button" onClick={editLinkedQuantities} className="secondary" title="Salva as alterações e abre a checklist"><ListChecks size={16} aria-hidden="true" />Abrir checklist</button>}</div>}
       <label className="order-pricing-mode">
         <input
           type="checkbox"
@@ -111,16 +111,11 @@ export default function OrderPricingFields({ order, editChecklist = false }: { o
           min="1"
           max="1000000"
           required
-          readOnly={checklistLinked}
           aria-describedby={checklistLinked ? quantityHelpId : undefined}
           value={quantity}
           onChange={(e) => {
             setQuantity(e.target.value);
             setEditingTotal(false);
-            if (Number(children) > Number(e.target.value))
-              setChildren(e.target.value);
-            if (Number(poloQuantity) > Number(e.target.value))
-              setPoloQuantity(e.target.value);
           }}
         />
       </label>
@@ -151,7 +146,6 @@ export default function OrderPricingFields({ order, editChecklist = false }: { o
           max={quantity}
           step="1"
           required
-          readOnly={checklistLinked}
           aria-describedby={checklistLinked ? quantityHelpId : undefined}
           value={children}
           onChange={(e) => { setChildren(e.target.value); setEditingTotal(false); }}

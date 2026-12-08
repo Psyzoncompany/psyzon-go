@@ -104,6 +104,42 @@ const note = (sizes: string[]): BusinessNote => ({
       },
     }),
 });
+test("manual order quantities survive linked checklists and reload without deleting names", () => {
+  const source: Order = { ...order, quantity: 12, childQuantity: 3, childUnitPrice: 20, quantityOverride: { checklistQuantity: 10, checklistChildQuantity: 2 } };
+  const linked = note(["10anos", "12anos", ...Array(8).fill("M")]);
+  const snapshot = linked.content;
+  const effective = synchronizedOrderQuantities([source], [linked], [])[0];
+  assert.equal(effective.quantity, 12);
+  assert.equal(effective.childQuantity, 3);
+  assert.equal(effective.checklistQuantity, 10);
+  assert.equal(effective.checklistChildQuantity, 2);
+  assert.equal(effective.total, 330);
+  assert.equal(sewingBalances([effective], readSewing([]))[0].total, 48);
+  assert.equal(customerBalances([], [effective])[0].pending, 230);
+  assert.equal(linked.content, snapshot);
+  const reloaded = synchronizedOrderQuantities(JSON.parse(JSON.stringify([source])), [linked], [])[0];
+  assert.equal(reloaded.quantity, 12);
+  const expanded = synchronizedOrderQuantities([source], [note(["10anos", "12anos", ...Array(9).fill("M")])], [])[0];
+  assert.equal(expanded.quantity, 11);
+  assert.equal(expanded.childQuantity, 2);
+  const changedChildren = synchronizedOrderQuantities([source], [note(["10anos", ...Array(9).fill("M")])], [])[0];
+  assert.equal(changedChildren.childQuantity, 1);
+  assert.equal(synchronizedOrderQuantities([{ ...source, quantityOverride: null }], [linked], [])[0].quantity, 10);
+  assert.equal(synchronizedOrderQuantities([source], [], [])[0].quantity, 12);
+});
+
+test("manual quantity changes retain collar exceptions and scale sewing costs", () => {
+  const linked = note(["M", "M", "G"]);
+  const document = JSON.parse(linked.content.slice(documentPrefix.length));
+  document.productionChecklist.defaultCollar = "polo";
+  document.productionChecklist.rows[0].collar = "common";
+  linked.content = documentPrefix + JSON.stringify(document);
+  const source: Order = { ...order, quantity: 4, childQuantity: 0, shirtType: "polo", quantityOverride: { checklistQuantity: 3, checklistChildQuantity: 0 } };
+  const effective = synchronizedOrderQuantities([source], [linked], [])[0];
+  assert.equal(effective.checklistPoloQuantity, 3);
+  assert.equal(sewingBalances([effective], readSewing([]))[0].total, 25);
+});
+
 test("child models and ages get the discount without treating adult numeric sizes as children", () => {
   assert.ok(isChildShirt({ model: "Infantil", size: "G" }));
   assert.ok(isChildShirt({ model: "A confirmar", size: "10anos" }));

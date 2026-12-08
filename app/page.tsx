@@ -1572,6 +1572,7 @@ export default function HomePage() {
       return roundMoney(value);
     };
     const updatedOrder = {
+      ...(!editingOrder.orderKind ? { childQuantity: Number(form.get("childQuantity")) } : {}),
       paymentDueDate: String(form.get("paymentDueDate") || "") || null,
       dtfCost: readCost("dtfCost"),
       otherCost: readCost("otherCost"),
@@ -1609,6 +1610,7 @@ export default function HomePage() {
       if (!orderStages(editingOrder).some(stage => stage === updatedOrder.status)) throw new Error("Confira a etapa do pedido.");
     }
     if (!updatedOrder.customer || updatedOrder.customer.length > 120) throw new Error("Confira o nome do cliente.");
+    if (!editingOrder.orderKind && (!Number.isInteger(updatedOrder.quantity) || updatedOrder.quantity < 1 || updatedOrder.quantity > 1000000 || !Number.isInteger(updatedOrder.childQuantity) || updatedOrder.childQuantity! < 0 || updatedOrder.childQuantity! > updatedOrder.quantity)) throw new Error("Confira a quantidade total e a quantidade infantil.");
     if (updatedOrder.paymentDueDate && !/^\d{4}-\d{2}-\d{2}$/.test(updatedOrder.paymentDueDate)) throw new Error("Confira a data combinada para pagamento.");
     if (updatedOrder.shirtType === "mixed" && updatedOrder.unitPrice === undefined) throw new Error("Informe o preço base da camisa.");
     if (updatedOrder.unitPrice !== undefined) {
@@ -1659,6 +1661,7 @@ export default function HomePage() {
         (effective.poloQuantity ?? null) !== (editingOrder.poloQuantity ?? null) ||
         (partialPayment > 0 && effective.status === "Orçamento") ||
         effective.total !== editingOrder.total ||
+        (effective.childQuantity ?? 0) !== (editingOrder.childQuantity ?? 0) ||
         effective.quantity !== editingOrder.quantity
       ) {
         throw new Error(
@@ -1668,17 +1671,22 @@ export default function HomePage() {
       const linkedPayments = transactions.filter(
         (item) => item.orderId === editingOrder.id,
       );
+      const quantitiesChanged = updatedOrder.quantity !== editingOrder.quantity || (updatedOrder.childQuantity ?? 0) !== (editingOrder.childQuantity ?? 0);
+      const manualQuantity = effective.checklistQuantity !== undefined && (quantitiesChanged ||
+        (latestRaw.quantityOverride?.checklistQuantity === effective.checklistQuantity && latestRaw.quantityOverride?.checklistChildQuantity === effective.checklistChildQuantity));
+      const quantityOverride = manualQuantity && (updatedOrder.quantity !== effective.checklistQuantity || (updatedOrder.childQuantity ?? 0) !== effective.checklistChildQuantity)
+        ? { checklistQuantity: effective.checklistQuantity!, checklistChildQuantity: effective.checklistChildQuantity ?? 0 } : null;
       const orderPatch=changedFields(current.data(),{
         ...updatedOrder,
+        ...(quantityOverride || latestRaw.quantityOverride ? { quantityOverride } : {}),
         ...(effective.checklistQuantity !== undefined && latestRaw.shirtType === "mixed" && updatedOrder.shirtType === "mixed"
           && updatedOrder.poloQuantity === poloPieces(effective) ? { poloQuantity: latestRaw.poloQuantity ?? updatedOrder.poloQuantity } : {}),
         deliveredAt: updatedOrder.status === "Entregue" ? (latestRaw.deliveredAt ?? (latestRaw.status === "Entregue" ? null : calendarDate)) : null,
         quantity:
-          effective.checklistQuantity !== undefined
+          effective.checklistQuantity !== undefined && !manualQuantity
             ? current.data().quantity
             : updatedOrder.quantity,
-        ...(effective.checklistQuantity !== undefined &&
-        updatedOrder.unitPrice !== undefined
+        ...(effective.checklistQuantity !== undefined && !manualQuantity
           ? { childQuantity: current.data().childQuantity || 0 }
           : {}),
         photoData:

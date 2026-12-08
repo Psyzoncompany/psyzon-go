@@ -8,7 +8,7 @@ export function poloExtra(type: string | undefined, product = "") {
 }
 
 type ShirtMix = Pick<Order, "shirtType" | "poloQuantity" | "quantity"> & { product?: string };
-type ShirtPricing = ShirtMix & Pick<Order, "childQuantity" | "childUnitPrice"> & { unitPrice: number };
+type ShirtPricing = ShirtMix & Pick<Order, "childQuantity" | "childUnitPrice" | "totalAdjustment"> & { unitPrice: number };
 
 export function poloPieces(order: ShirtMix) {
   if (order.shirtType === "mixed") return Math.min(order.quantity, Math.max(0, order.poloQuantity ?? 0));
@@ -29,14 +29,16 @@ export function shirtOrderPrice(order: ShirtPricing) {
   const child = order.childUnitPrice ?? Math.max(0, adult - 5);
   const extra = order.shirtType === "mixed" ? poloPieces(order) * poloSurcharge : 0;
   const base = shirtTotal(adult, order.quantity, order.childQuantity ?? 0, order.childUnitPrice);
-  return { adult, child, total: Math.round((base + extra) * 100) / 100 };
+  return { adult, child, total: Math.max(0, Math.round((base + extra + (order.totalAdjustment ?? 0)) * 100) / 100) };
 }
 
 export function validateShirtOrderPrice(order: ShirtPricing) {
   if (order.shirtType === "mixed" && (order.poloQuantity == null || !Number.isInteger(order.poloQuantity) || order.poloQuantity < 0 || order.poloQuantity > order.quantity))
     throw new Error("Informe quantas peças têm gola polo, dentro da quantidade total.");
   validateShirtPrice(order.unitPrice + poloExtra(order.shirtType, order.product), order.quantity, order.childQuantity ?? 0, order.childUnitPrice);
-  if (shirtOrderPrice(order).total > 100000000) throw new Error("Confira o valor total do pedido.");
+  const adjustment = order.totalAdjustment ?? 0;
+  const total = shirtOrderPrice(order).total;
+  if (!Number.isFinite(adjustment) || Math.abs(adjustment) > 100000000 || !Number.isFinite(total) || total < 0 || total > 100000000) throw new Error("Confira o valor total do pedido.");
 }
 export function suggestedShirtPrice(quantity: number) {
   if (quantity <= 2) return 55;

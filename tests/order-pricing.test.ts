@@ -14,6 +14,17 @@ import { customerBalances, customerReceipt } from "../app/finance-model";
 import { documentPrefix, type BusinessNote } from "../app/notes-model";
 import type { Order } from "../app/order-model";
 import { suggestedShirtPrice } from "../app/order-pricing";
+
+test("negotiated totals retain adult and child prices, exact cents and linked quantity recalculation", () => {
+  const input = { quantity: 39, childQuantity: 12, unitPrice: 40, childUnitPrice: 40, shirtType: "standard" as const, totalAdjustment: -10.01 };
+  assert.equal(shirtOrderPrice(input).total, 1549.99);
+  validateShirtOrderPrice(input);
+  assert.equal(shirtOrderPrice({ ...input, quantity: 40 }).total, 1589.99);
+  assert.equal(shirtOrderPrice({ ...input, childUnitPrice: 35 }).total, 1489.99);
+  assert.equal(shirtOrderPrice({ ...input, totalAdjustment: 10.01 }).total, 1570.01);
+  assert.equal(shirtOrderPrice({ ...input, totalAdjustment: -2000 }).total, 0);
+  for (const totalAdjustment of [NaN, Infinity, -Infinity, 100000001, -100000001]) assert.throws(() => validateShirtOrderPrice({ ...input, totalAdjustment }));
+});
 import { sewingBalances, readSewing, sewingOrderBalances, sewingBills } from "../app/sewing-model";
 import { productionOrderDefaults } from "../app/production-order-defaults";
 test("custom child prices preserve the default discount and support free items", () => {

@@ -56,7 +56,7 @@ service cloud.firestore {
     }
 
     function validOrder(data) {
-      return data.keys().hasOnly(["customer", "phone", "product", "quantity", "total", "paid", "dueDate", "status", "notes", "createdAt", "photoData", "dtfStatus", "unitPrice", "childUnitPrice", "dtfCost", "otherCost", "deliveredAt", "paymentDueDate", "lastChargedAt", "costsConfirmedAt", "costsFingerprint", "customerMaterial", "childQuantity", "pricingMode", "shirtType", "poloQuantity", "orderKind"])
+      return data.keys().hasOnly(["customer", "phone", "product", "quantity", "total", "paid", "dueDate", "status", "notes", "createdAt", "photoData", "dtfStatus", "unitPrice", "childUnitPrice", "dtfCost", "otherCost", "deliveredAt", "paymentDueDate", "lastChargedAt", "costsConfirmedAt", "costsFingerprint", "customerMaterial", "childQuantity", "pricingMode", "shirtType", "poloQuantity", "orderKind", "totalAdjustment"])
         && data.keys().hasAll(["customer", "product", "quantity", "total", "paid", "dueDate", "status"])
         && text(data.customer, 1, 120)
         && optionalText(data, "phone", 40)
@@ -81,6 +81,7 @@ service cloud.firestore {
         && (!("otherCost" in data) || data.otherCost == null || money(data.otherCost, true))
         && (!("childUnitPrice" in data) || data.childUnitPrice == null || money(data.childUnitPrice, true))
         && (!("unitPrice" in data) || money(data.unitPrice, true))
+        && (!("totalAdjustment" in data) || (("unitPrice" in data) && data.totalAdjustment is number && data.totalAdjustment >= -100000000 && data.totalAdjustment <= 100000000))
         && (!("pricingMode" in data) || (("unitPrice" in data) && data.pricingMode in ["quantity","manual"]))
         && (!("childQuantity" in data) || (data.childQuantity is int && data.childQuantity >= 0 && data.childQuantity <= data.quantity))
         && money(data.paid, true) && (data.paid <= data.total || (resource != null && data.paid <= resource.data.paid))

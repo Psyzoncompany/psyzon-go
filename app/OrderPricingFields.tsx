@@ -1,9 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Order, ShirtType } from "./order-model";
 import { shirtOrderPrice, suggestedShirtPrice, poloExtra, poloPieces, poloSurcharge } from "./order-pricing";
+import { currency } from "./notes-model";
+import { ListChecks, RotateCcw } from "lucide-react";
 import "./order-pricing.css";
-export default function OrderPricingFields({ order }: { order?: Order }) {
+export default function OrderPricingFields({ order, editChecklist = false }: { order?: Order; editChecklist?: boolean }) {
+  const quantityHelpId = useId();
   const field = useRef<HTMLFieldSetElement>(null);
   const typeEdited = useRef(Boolean(order?.shirtType));
   const [shirtType, setShirtType] = useState(
@@ -39,9 +42,18 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
     : manualPrice;
   const [childPrice, setChildPrice] = useState(order?.childUnitPrice == null ? "" : String(order.childUnitPrice));
   const [manualTotal, setManualTotal] = useState(String(order?.total ?? 0));
+  const [adjustment, setAdjustment] = useState(order?.totalAdjustment ?? 0);
+  const [editingTotal, setEditingTotal] = useState(false);
+  const checklistLinked = order?.checklistQuantity !== undefined;
   const mixed = shirtType === "mixed";
   const pricing = shirtOrderPrice({ unitPrice: Number(price), quantity: Number(quantity), childQuantity: Number(children), childUnitPrice: childPrice === "" ? null : Number(childPrice), shirtType, poloQuantity: Number(poloQuantity) });
-  const total = price === "" ? Number(manualTotal) : pricing.total;
+  const total = price === "" || editingTotal ? manualTotal : Math.max(0, Math.round((pricing.total + adjustment) * 100) / 100);
+  function editLinkedQuantities() {
+    const form = field.current?.form;
+    if (!form) return;
+    form.setAttribute("data-next-action", "checklist");
+    try { form.requestSubmit(); } finally { form.removeAttribute("data-next-action"); }
+  }
   return (
     <fieldset ref={field} className="order-pricing-fields">
       <label>
@@ -54,6 +66,7 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
             typeEdited.current = true;
             const type = e.target.value as ShirtType;
             setShirtType(type);
+            setEditingTotal(false);
             if ((type === "polo" || type === "mixed") && price === "") setAutomatic(true);
           }}
         >
@@ -65,7 +78,7 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
       </label>
       {mixed && <label>
         Peças com gola polo
-        <input name="poloQuantity" type="number" inputMode="numeric" min="0" max={quantity} step="1" required value={poloQuantity} onChange={event => setPoloQuantity(event.target.value)} />
+        <input name="poloQuantity" type="number" inputMode="numeric" min="0" max={quantity} step="1" required value={poloQuantity} onChange={event => { setPoloQuantity(event.target.value); setEditingTotal(false); }} />
         <small>
           {poloQuantity !== "" && Number(quantity) >= Number(poloQuantity) && `${Number(quantity) - Number(poloQuantity)} com gola comum · `}
           + R$ {poloSurcharge} por polo
@@ -76,6 +89,8 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
         name="pricingMode"
         value={automatic ? "quantity" : "manual"}
       />
+      <input type="hidden" name="totalAdjustment" value={price === "" ? 0 : adjustment} />
+      {checklistLinked && <div className="order-checklist-quantity"><span id={quantityHelpId}>Quantidades vinculadas à checklist</span>{editChecklist && <button type="button" onClick={editLinkedQuantities} className="secondary" title="Salva as alterações e abre a checklist"><ListChecks size={16} aria-hidden="true" />Editar quantidades</button>}</div>}
       <label className="order-pricing-mode">
         <input
           type="checkbox"
@@ -83,6 +98,7 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
           onChange={(e) => {
             setPrice(price);
             setAutomatic(e.target.checked);
+            setEditingTotal(false);
           }}
         />
         Preço automático por quantidade
@@ -95,10 +111,12 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
           min="1"
           max="1000000"
           required
-          readOnly={order?.checklistQuantity !== undefined}
+          readOnly={checklistLinked}
+          aria-describedby={checklistLinked ? quantityHelpId : undefined}
           value={quantity}
           onChange={(e) => {
             setQuantity(e.target.value);
+            setEditingTotal(false);
             if (Number(children) > Number(e.target.value))
               setChildren(e.target.value);
             if (Number(poloQuantity) > Number(e.target.value))
@@ -119,6 +137,7 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
           value={price}
           onChange={(e) => {
             setAutomatic(false);
+            setEditingTotal(false);
             setPrice(e.target.value);
           }}
         />
@@ -132,9 +151,10 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
           max={quantity}
           step="1"
           required
-          readOnly={order?.checklistQuantity !== undefined}
+          readOnly={checklistLinked}
+          aria-describedby={checklistLinked ? quantityHelpId : undefined}
           value={children}
-          onChange={(e) => setChildren(e.target.value)}
+          onChange={(e) => { setChildren(e.target.value); setEditingTotal(false); }}
         />
       </label>
       <label>
@@ -145,12 +165,18 @@ export default function OrderPricingFields({ order }: { order?: Order }) {
           min="0"
           max="100000000"
           step="0.01"
-          value={Number.isFinite(total) ? total : 0}
-          readOnly={price !== ""}
-          onChange={(e) => setManualTotal(e.target.value)}
+          required
+          value={total}
+          onChange={(e) => {
+            const value = e.target.value;
+            setManualTotal(value);
+            setEditingTotal(true);
+            if (price !== "") setAdjustment(Math.round((Number(value) - pricing.total) * 100) / 100);
+          }}
         />
+        {price !== "" && adjustment !== 0 && <span className="order-total-adjustment"><small>Ajuste no total: {currency(adjustment)}</small><button type="button" onClick={() => { setAdjustment(0); setEditingTotal(false); }}><RotateCcw size={13} aria-hidden="true" />Recalcular</button></span>}
       </label>
-      <label>{mixed ? "Preço base por camisa infantil" : "Preço por camisa infantil"}<input name="childUnitPrice" type="number" min="0" max="100000000" step="0.01" disabled={price === ""} value={childPrice} placeholder={price === "" ? "" : String(pricing.child)} onChange={event => setChildPrice(event.target.value)} /></label>
+      <label>{mixed ? "Preço base por camisa infantil" : "Preço por camisa infantil"}<input name="childUnitPrice" type="number" min="0" max="100000000" step="0.01" disabled={price === ""} value={childPrice} placeholder={price === "" ? "" : String(pricing.child)} onChange={event => { setChildPrice(event.target.value); setEditingTotal(false); }} /></label>
     </fieldset>
   );
 }

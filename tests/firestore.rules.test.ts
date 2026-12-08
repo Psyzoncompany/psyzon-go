@@ -36,6 +36,16 @@ const validOrder = () => ({
   createdAt: Timestamp.now(),
 });
 
+test("order total adjustments accept bounded numeric values only for priced orders", async () => {
+  const db = environment.authenticatedContext("price-adjustment").firestore();
+  const ref = doc(db, "users/price-adjustment/orders/one");
+  await assertSucceeds(setDoc(ref, { ...validOrder(), unitPrice: 100, totalAdjustment: -10.01, total: 989.99 }));
+  await assertSucceeds(updateDoc(ref, { totalAdjustment: 5.50, total: 1005.50 }));
+  for (const value of ["10", null, 100000001, -100000001]) await assertFails(updateDoc(ref, { totalAdjustment: value }));
+  await assertFails(setDoc(doc(db, "users/price-adjustment/orders/legacy"), { ...validOrder(), totalAdjustment: -10 }));
+  await assertFails(updateDoc(doc(environment.authenticatedContext("other-user").firestore(), ref.path), { totalAdjustment: 1 }));
+});
+
 test("repair and collection orders enforce their own quantities and stages", async () => {
   const db = environment.authenticatedContext("special-orders").firestore();
   const repair = doc(db, "users/special-orders/orders/repair");

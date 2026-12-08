@@ -32,6 +32,7 @@ export type Order = {
   quantity: number;
   unitPrice?: number;
   childUnitPrice?: number | null;
+  totalAdjustment?: number;
   dtfCost?: number | null;
   otherCost?: number | null;
   pricingMode?: "quantity" | "manual";

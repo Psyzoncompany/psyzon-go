@@ -1154,7 +1154,7 @@ export default function HomePage() {
           const unitPrice = pricingMode === "quantity" ? suggestedShirtPrice(quantity) : Number(form.get("unitPrice"));
           const childQuantity = Number(form.get("childQuantity"));
           const childUnitPrice = String(form.get("childUnitPrice") ?? "") === "" ? null : Number(form.get("childUnitPrice"));
-          const shirtPricing = { ...readShirtMix(form), unitPrice, quantity, childQuantity, childUnitPrice };
+          const shirtPricing = { ...readShirtMix(form), unitPrice, quantity, childQuantity, childUnitPrice, totalAdjustment: Number(form.get("totalAdjustment") || 0) };
           validateShirtOrderPrice(shirtPricing);
           nextOrder = {
             ...common, ...shirtPricing, pricingMode,
@@ -1563,6 +1563,7 @@ export default function HomePage() {
     if (!editingOrder || firebaseState !== "live")
       return showToast("Firestore ainda não está conectado");
     const form = new FormData(event.currentTarget);
+    const editChecklistAfterSave = event.currentTarget.dataset.nextAction === "checklist";
     const readCost = (key: string) => {
       const raw = String(form.get(key) ?? "").trim();
       if (!raw) return null;
@@ -1587,6 +1588,7 @@ export default function HomePage() {
                 : Number(form.get("unitPrice")),
             childQuantity: Number(form.get("childQuantity")),
           childUnitPrice: String(form.get("childUnitPrice") ?? "") === "" ? null : Number(form.get("childUnitPrice")),
+            totalAdjustment: Number(form.get("totalAdjustment") || 0),
             pricingMode:
               form.get("pricingMode") === "quantity"
                 ? ("quantity" as const)
@@ -1750,6 +1752,7 @@ export default function HomePage() {
     });
     setEditingOrder(null);
     showToast("Pedido e financeiro atualizados");
+    if (editChecklistAfterSave) await openProductionList({ ...editingOrder, ...updatedOrder });
   };
 
   const receiveOrder = async (order: Order, input: OrderReceiptInput) => {
@@ -2008,7 +2011,7 @@ export default function HomePage() {
 
   const openProductionList = async (order: Order) => {
     if (order.orderKind === "collection") return;
-    const linked = notes.filter(note => { const document = readDocument(note.content); return document.orderId === order.id && document.status !== "trash"; })
+    const linked = notes.filter(note => { const document = readDocument(note.content); return notePhotoOrderId(document, storedOrders, customers) === order.id && document.status !== "trash"; })
       .sort((a, b) => Number(!!readDocument(b.content).productionChecklist) - Number(!!readDocument(a.content).productionChecklist) || millis(b.updatedAt) - millis(a.updatedAt))[0];
     if (linked) { setProductionList({ order, noteId: linked.id }); return; }
     if (firebaseState !== "live") return showToast("Conecte-se para criar a lista deste pedido.");
@@ -2403,5 +2406,5 @@ function OrderEditModal({ order, close, onSubmit, busy=false }: { busy?: boolean
   const [photoBusy, setPhotoBusy] = useState(false);
   const [addingPayment, setAddingPayment] = useState(false);
   const special = order.orderKind;
-  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}><aside className="modal edit-order-modal"><header><div><span className="eyebrow">CORRIGIR PEDIDO</span><h2>Editar pedido</h2>{special && <small>{specialOrderLabels[special]}</small>}</div><button onClick={close} aria-label="Fechar"><X size={20} /></button></header><form onSubmit={onSubmit} aria-busy={busy}><label className="full">Cliente<input name="customer" required autoFocus defaultValue={order.customer} /></label><label className="full">WhatsApp<input name="phone" inputMode="tel" defaultValue={order.phone ?? ""} /></label>{special ? <SpecialOrderFields kind={special} order={order} /> : <><label className="full">Produto<input name="product" required defaultValue={order.product} /></label><OrderPricingFields order={order} /><div className="form-row"><label>Prazo<input name="dueDate" type="date" required defaultValue={order.dueDate} /></label><label>Valor recebido<input name="paid" type="number" min="0" step="0.01" defaultValue={order.paid} /></label></div></>}{order.status !== "Orçamento" && <div className="full">{addingPayment ? <label>Novo pagamento<input name="partialPayment" type="number" min="0.01" step="0.01" required autoFocus /></label> : <button type="button" className="secondary" onClick={() => setAddingPayment(true)}><Plus size={16} /> Adicionar pagamento</button>}</div>}{special !== "collection" && <label className="full">Status<select name="status" defaultValue={order.status}>{orderStages(order).map((status) => <option key={status}>{status}</option>)}</select></label>}{!special && order.status !== "Orçamento" && <label className="full">Data combinada para pagamento<input name="paymentDueDate" type="date" defaultValue={order.paymentDueDate ?? ""} /></label>}{!special && <OrderDtfField value={order.dtfStatus} />}{!special && order.status !== "Orçamento" && <div className="form-row"><label>Custo de DTF (R$)<input name="dtfCost" type="number" min="0" max="100000000" step="0.01" defaultValue={order.dtfCost ?? ""} /></label><label>Outros custos avulsos (R$)<input name="otherCost" type="number" min="0" max="100000000" step="0.01" defaultValue={order.otherCost ?? ""} /></label></div>}{special !== "collection" && <OrderPhotoField initialValue={order.photoData} onBusyChange={setPhotoBusy} />}<label className="full">Observação<textarea name="notes" rows={3} defaultValue={order.notes ?? ""} /></label><footer><button type="button" className="secondary" onClick={close}>Cancelar</button><button type="submit" className="primary" disabled={photoBusy||busy}><Check size={17} /> {busy?"Salvando…":"Salvar alterações"}</button></footer></form></aside></div>;
+  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}><aside className="modal edit-order-modal"><header><div><span className="eyebrow">CORRIGIR PEDIDO</span><h2>Editar pedido</h2>{special && <small>{specialOrderLabels[special]}</small>}</div><button onClick={close} aria-label="Fechar"><X size={20} /></button></header><form onSubmit={onSubmit} aria-busy={busy}><label className="full">Cliente<input name="customer" required autoFocus defaultValue={order.customer} /></label><label className="full">WhatsApp<input name="phone" inputMode="tel" defaultValue={order.phone ?? ""} /></label>{special ? <SpecialOrderFields kind={special} order={order} /> : <><label className="full">Produto<input name="product" required defaultValue={order.product} /></label><OrderPricingFields order={order} editChecklist /><div className="form-row"><label>Prazo<input name="dueDate" type="date" required defaultValue={order.dueDate} /></label><label>Valor recebido<input name="paid" type="number" min="0" step="0.01" defaultValue={order.paid} /></label></div></>}{order.status !== "Orçamento" && <div className="full">{addingPayment ? <label>Novo pagamento<input name="partialPayment" type="number" min="0.01" step="0.01" required autoFocus /></label> : <button type="button" className="secondary" onClick={() => setAddingPayment(true)}><Plus size={16} /> Adicionar pagamento</button>}</div>}{special !== "collection" && <label className="full">Status<select name="status" defaultValue={order.status}>{orderStages(order).map((status) => <option key={status}>{status}</option>)}</select></label>}{!special && order.status !== "Orçamento" && <label className="full">Data combinada para pagamento<input name="paymentDueDate" type="date" defaultValue={order.paymentDueDate ?? ""} /></label>}{!special && <OrderDtfField value={order.dtfStatus} />}{!special && order.status !== "Orçamento" && <div className="form-row"><label>Custo de DTF (R$)<input name="dtfCost" type="number" min="0" max="100000000" step="0.01" defaultValue={order.dtfCost ?? ""} /></label><label>Outros custos avulsos (R$)<input name="otherCost" type="number" min="0" max="100000000" step="0.01" defaultValue={order.otherCost ?? ""} /></label></div>}{special !== "collection" && <OrderPhotoField initialValue={order.photoData} onBusyChange={setPhotoBusy} />}<label className="full">Observação<textarea name="notes" rows={3} defaultValue={order.notes ?? ""} /></label><footer><button type="button" className="secondary" onClick={close}>Cancelar</button><button type="submit" className="primary" disabled={photoBusy||busy}><Check size={17} /> {busy?"Salvando…":"Salvar alterações"}</button></footer></form></aside></div>;
 }

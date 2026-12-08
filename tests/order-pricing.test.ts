@@ -149,6 +149,25 @@ test("child models and ages get the discount without treating adult numeric size
   assert.equal(shirtTotal(3, 1, 1), 0);
   assert.throws(() => validateShirtPrice(30, 2, 3));
 });
+
+test("adult baby look fits never add child pieces or child discounts", () => {
+  for (const model of ["Baby look", "Modelo baby look*", "BABY-LOOK", "babylook", "Feminina baby look"]) {
+    for (const size of ["P", "M", "G", "GG"]) assert.equal(isChildShirt({ model, size }), false);
+  }
+  for (const model of ["Infantil", "Criança", "Crianças", "Kids", "Bebê", "Baby", "Baby look infantil"]) assert.equal(isChildShirt({ model, size: "M" }), true);
+  const linked = note(Array(39).fill("M"));
+  const document = JSON.parse(linked.content.slice(documentPrefix.length));
+  document.productionChecklist.rows.forEach((row: { model: string }, i: number) => { row.model = i < 27 ? "Modelo tradicional*" : "Modelo baby look*"; });
+  linked.content = documentPrefix + JSON.stringify(document);
+  const source: Order = { ...order, quantity: 39, unitPrice: 40, childUnitPrice: 35, childQuantity: 0, total: 1560 };
+  const effective = synchronizedOrderQuantities([source], [linked], [])[0];
+  assert.equal(effective.quantity, 39);
+  assert.equal(effective.childQuantity, 0);
+  assert.equal(effective.checklistChildQuantity, 0);
+  assert.equal(effective.total, 1560);
+  assert.equal(customerBalances([], [effective])[0].pending, 1460);
+  assert.equal(document.productionChecklist.rows.length, 39);
+});
 test("adding adult or child pieces changes total and receivable, then removing the checklist restores registered quantities", () => {
   const adult = synchronizedOrderQuantities(
     [order],

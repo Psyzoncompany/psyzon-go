@@ -47,7 +47,9 @@ export function suggestedShirtPrice(quantity: number) {
   return 50;
 }
 export function isChildShirt(row: Pick<ProductionRow, "model" | "size">) {
-  if (/infantil|crian|kids|baby/i.test(row.model)) return true;
+  const model = row.model.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+  // Baby look describes the fit of an adult shirt, not a child size.
+  if (/\b(?:infantil|infantis|criancas?|kids?|bebes?)\b/.test(model) || /\bbaby\b(?![\s_-]*look\b)/.test(model)) return true;
   const age = row.size.trim().match(/^([0-9]{1,2})\s*(?:anos?)?$/i);
   return !!age && Number(age[1]) <= 16;
 }

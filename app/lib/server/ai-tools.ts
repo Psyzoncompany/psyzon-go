@@ -85,13 +85,26 @@ function finiteAmount(args: ToolArguments, key: string) {
   return Math.round(value * 100) / 100;
 }
 
+function checklistOrdersById(
+  orders: Record<string, unknown>[],
+  notes: Record<string, unknown>[],
+  customers: Record<string, unknown>[],
+) {
+  const synchronized = synchronizedOrderQuantities(
+    orders as unknown as Order[],
+    notes as unknown as BusinessNote[],
+    customers as unknown as Customer[],
+  );
+  return new Map(synchronized.map(order => [order.id, order]));
+}
+
 async function getProductionData(identity: FirebaseIdentity) {
   const [stored, customers, notes] = await Promise.all([
     listAllUserCollection(identity, "orders"),
     listAllUserCollection(identity, "customers"),
     listAllUserCollection(identity, "notes"),
   ]);
-  const effective = new Map(synchronizedOrderQuantities(stored as unknown as Order[],notes as unknown as BusinessNote[],customers as unknown as Customer[]).map(order=>[order.id,order]));
+  const effective = checklistOrdersById(stored, notes, customers);
   const orders = stored.map((order): (typeof stored)[number]=>({...order,status:normalizeOrderStatus(order.status),quantity:effective.get(order.id)?.quantity??order.quantity,total:effective.get(order.id)?.total??order.total,checklistPoloQuantity:effective.get(order.id)?.checklistPoloQuantity}));
   return { orders, customers, notes };
 }
@@ -145,7 +158,7 @@ const getOrders: ToolDefinition = {
     const query = text(args.query).toLocaleLowerCase("pt-BR");
     const limit = Math.min(50, Math.max(1, number(args.limit, 20)));
     const [stored, notes, customers] = await Promise.all([listUserCollection(identity,"orders",500),listUserCollection(identity,"notes",500),listUserCollection(identity,"customers",500)]);
-    const quantities = new Map(synchronizedOrderQuantities(stored as unknown as Order[],notes as unknown as BusinessNote[],customers as unknown as Customer[]).map(order => [order.id,order]));
+    const quantities = checklistOrdersById(stored, notes, customers);
     const orders = stored.map((item): (typeof stored)[number] => ({ ...item,quantity:quantities.get(item.id)?.quantity ?? item.quantity,total:quantities.get(item.id)?.total??item.total })).filter((item) => {
       if (args.status && text(item.status) !== text(args.status)) return false;
       if (args.overdueOnly === true && !isOverdue(item)) return false;
@@ -161,7 +174,7 @@ const getClients: ToolDefinition = {
   riskLevel: 1, requiredPermission: "read_only", requiresConfirmation: false,
   execute: async ({ identity }, args) => {
     const [clients, stored, notes] = await Promise.all([listUserCollection(identity, "customers"), listUserCollection(identity, "orders", 500),listUserCollection(identity,"notes",500)]);
-    const effective=new Map(synchronizedOrderQuantities(stored as unknown as Order[],notes as unknown as BusinessNote[],clients as unknown as Customer[]).map(order=>[order.id,order]));
+    const effective = checklistOrdersById(stored, notes, clients);
     const orders=stored.map((order): (typeof stored)[number]=>({...order,total:effective.get(order.id)?.total??order.total,quantity:effective.get(order.id)?.quantity??order.quantity}));
     const query = text(args.query).toLocaleLowerCase("pt-BR");
     const rows = clients.map((client) => {

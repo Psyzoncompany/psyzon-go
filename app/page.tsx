@@ -1,10 +1,11 @@
 "use client";
+import Dashboard from "./components/dashboard/Dashboard";
+import SettingsWorkspace from "./components/settings/SettingsWorkspace";
+import type { UISize } from "./components/settings/SettingsPreferences";
 import ConnectionErrorScreen from "./components/shell/ConnectionErrorScreen";
 import AuthScreenV2 from "./components/shell/AuthScreenV2";
 import NavButton from "./components/shell/NavButton";
 import StartupLoading from "./components/shell/StartupLoading";
-import Metric from "./components/dashboard/Metric";
-import { CountUp, ProgressBar } from "./MotionValue";
 
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -21,16 +22,15 @@ import VaultWorkspace from "./VaultWorkspace";
 import type { BillInput } from "./FinanceWorkspace";
 import { materialPurchaseBills } from "./notes/materials-model";
 import { forecastMaterial } from "./material-forecast";
-import { urgentOrder } from "./order-model";
-import { orderAlerts, type OrderAlert } from "./order-alerts";
-import { indexOrderPayments, nextOrderAction } from "./order-follow-up";
+import { orderAlerts } from "./order-alerts";
+import { indexOrderPayments } from "./order-follow-up";
 import { orderReceipt, type OrderReceiptInput } from "./order-receipt";
 import { orderResult } from "./order-result";
 import { monthlyClosing, type MonthlyClosingReport } from "./monthly-closing";
 import CollectionAgenda from "./CollectionAgenda";
 import { changedFields } from "./changed-fields";
 import { prepareReloadEvent, type PrepareReload } from "./update-events";
-import PaymentFeedback, { PaymentFeedbackSettings } from "./PaymentFeedback";
+import PaymentFeedback from "./PaymentFeedback";
 import BackupRecoveryGuard from "./BackupRecoveryGuard";
 import { preparePaymentSound, paymentSucceeded, activitySucceeded } from "./payment-feedback";
 import useConsoleKeys from "./useConsoleKeys";
@@ -45,7 +45,7 @@ import { synchronizedOrderQuantities } from "./order-quantity-sync";
 import { dtfCanBeQueued, dtfSourceOrderId, indexDtfCustomerLinks, missingProductionDtf } from "./dtf-links";
 import ProductionChecklistWindow from "./ProductionChecklistWindow";
 import { changeDtfPrints, dtfForCustomer, readDtfPrints, type DtfInput, type DtfOrder, type DtfPrintChange, type DtfStage } from "./dtf-model";
-import { dueLabel, dueTone, normalizeOrderStatus, orderDtfStatus, orderStatuses, type Order, type OrderDtfStatus, type OrderStatus } from "./order-model";
+import { dueTone, normalizeOrderStatus, orderDtfStatus, orderStatuses, type Order, type OrderDtfStatus, type OrderStatus } from "./order-model";
 import { billIsSettled, billPaymentId, billReversal, billSettlementAfterEdit, currentBillExpense, customerAdjustments, customerBalances, customerNameKey, customerReceipt, customerRefund, financialSummary, localDateValue, nextMonthPayables, orderReceivables, roundMoney, type Bill, type Customer, type CustomerBalance } from "./finance-model";
 import { makeId, millis, newDraft, readDocument, serializeDraft } from "./notes-model";
 import { fabricHistoryEntry, historyDate, historyRows, legacyFabricPurchases, materialHistoryId, pendingFabric, validateHistoryInput, type HistoryEntry, type HistoryInput } from "./history-model";
@@ -61,7 +61,7 @@ import useInterfaceMotion from "./useInterfaceMotion";
 import useControlFeedback from "./useControlFeedback";
 import useThemedSelectMenus from "./useThemedSelectMenus";
 import useThemedInputControls from "./useThemedInputControls";
-import { TypedHeading, SiteTypewriter } from "./Typewriter";
+import { SiteTypewriter } from "./Typewriter";
 import { Capacitor } from "@capacitor/core";
 import { syncDailyReminders } from "./localNotifications";
 import { pendingNotifications, type AppNotification } from "./pending-notifications";
@@ -107,17 +107,13 @@ import {
   AlertTriangle,
   Bell,
   Boxes,
-  BriefcaseBusiness,
   Check,
   ChevronRight,
-  CircleDollarSign,
-  Clock3,
   Eye,
   EyeOff,
   History,
   Home,
   KeyRound,
-  LogOut,
   Moon,
 
   NotebookPen,
@@ -126,14 +122,12 @@ import {
   PictureInPicture2,
   Plus,
   Printer,
-  RotateCcw,
   Search,
   Settings,
 
 
 
   Sparkles,
-  Spool,
   Sun,
   UsersRound,
   WalletCards,
@@ -142,7 +136,7 @@ import {
 import { FormEvent, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 type CreateKind = "pedido" | "cliente" | "orcamento";
-type UISize = "compact" | "comfortable" | "large" | "extra-large";
+
 type DocumentPictureInPictureController = {
   window: Window | null;
   requestWindow: (options?: { width?: number; height?: number }) => Promise<Window>;
@@ -171,13 +165,10 @@ type Transaction = {
 type View = import("./useViewHistory").View;
 
 const CustomersWorkspace = dynamic(() => import("./CustomersWorkspace"), { ssr: false });
-const BackupSettings = dynamic(() => import("./BackupSettings"));
 const FinanceWorkspace = dynamic(() => import("./FinanceWorkspace"), { ssr: false });
 const ProductionBoard = dynamic(() => import("./ProductionBoard"), { ssr: false });
 const SewingWorkspace = dynamic(() => import("./SewingWorkspace"), { ssr: false });
 const MonthlyClosingWorkspace = dynamic(() => import("./MonthlyClosingWorkspace"), { ssr: false });
-const AppearanceSettings = dynamic(() => import("./AppearanceSettings"), { ssr: false });
-const InterfaceSoundSettings = dynamic(() => import("./InterfaceSoundSettings"), { ssr: false });
 const ConsoleHome = dynamic(() => import("./ConsoleHome"));
 const AtelierDashboard = dynamic(() => import("./AtelierDashboard"), { ssr: false });
 const OrderPhotoField = dynamic(() => import("./OrderPhotoField"), { ssr: false });
@@ -2242,7 +2233,7 @@ export default function HomePage() {
             alerts={alerts} tasks={orderTasks}
             payable={payable} pending={pending} sewingTotal={sewingTotal} nextPayables={nextPayables} dtfAlertCount={dtfAlertCount}
             money={displayTotal} navigate={setView} create={setModal} openChecklist={order => void openProductionList(order)}
-          /> : <Dashboard consoleHome={consoleTheme && <ConsoleHome navigate={setView} create={() => setModal("pedido")} orderCount={activeOrders.length} urgentCount={urgent.length} dtfCount={dtfOrders.length} customerCount={visibleCustomers.length} taskCount={tasks.filter(task => !task.completed).length} payable={displayTotal(payable)} receivable={displayTotal(pending)} />} alerts={alerts} orderTasks={orderTasks} today={calendarDate} sewingTotal={sewingTotal} userName={firstName} orders={activeOrders} deliveredReceivables={productionOrders.filter(order => (order.status === "Entregue" || order.orderKind === "collection") && order.receivable > 0)} pending={pending} payable={payable} nextPayables={nextPayables} debtorsCount={debtors.length} overdue={overdue} urgent={urgent} dtfAlertCount={dtfAlertCount} openDtfAlerts={() => { window.scrollTo({ top: 0, behavior: "instant" }); setNotificationsOpen(true); }} displayMoney={displayMoney} displayTotal={displayTotal} setModal={setModal} setView={setView} />)}
+          /> : <Dashboard statusProgress={statusProgress} consoleHome={consoleTheme && <ConsoleHome navigate={setView} create={() => setModal("pedido")} orderCount={activeOrders.length} urgentCount={urgent.length} dtfCount={dtfOrders.length} customerCount={visibleCustomers.length} taskCount={tasks.filter(task => !task.completed).length} payable={displayTotal(payable)} receivable={displayTotal(pending)} />} alerts={alerts} orderTasks={orderTasks} today={calendarDate} sewingTotal={sewingTotal} userName={firstName} orders={activeOrders} deliveredReceivables={productionOrders.filter(order => (order.status === "Entregue" || order.orderKind === "collection") && order.receivable > 0)} pending={pending} payable={payable} nextPayables={nextPayables} debtorsCount={debtors.length} overdue={overdue} urgent={urgent} dtfAlertCount={dtfAlertCount} openDtfAlerts={() => { window.scrollTo({ top: 0, behavior: "instant" }); setNotificationsOpen(true); }} displayMoney={displayMoney} displayTotal={displayTotal} setModal={setModal} setView={setView} />)}
           {view === "producao" && <ProductionBoard receiveOrder={receiveOrder} confirmCosts={confirmOrderCosts} orderCosts={orderCosts} sewingCosts={sewingCosts} orderPayments={orderPayments} today={calendarDate} alerts={alerts} openAlert={alert => setView(alert.view, alert.id)} orderTasks={orderTasks} taskConnection={taskConnection} toggleTask={toggleTask} openTasks={() => setView("afazeres")} openChecklist={order => void openProductionList(order)} orders={photoProductionOrders} displayMoney={displayMoney} updateStatus={updateStatus} onCreate={() => setModal("pedido")} editOrder={setEditingOrder} deleteOrder={deleteOrder} />}
           {view === "dtf" && <DtfWorkspace key={JSON.stringify([uid, dtfCustomerId])} orders={dtfOrders} customers={visibleCustomers} productionOrders={photoOrders} notes={notes} customerId={dtfCustomerId} connection={dtfConnection} today={calendarDate} displayMoney={displayMoney} displayTotal={displayTotal} clearCustomer={() => setView("dtf")} onSave={saveDtf} onMove={moveDtf} onSeparate={separateDtf} onDelete={deleteDtf} onPrintChange={updateDtfPrints} openNote={id => setView("notas", id)} />}
           {(view === "notas" || view === "materiais") && <NotesWorkspace pendingNoteIds={pendingNoteIds} online={online} expenses={transactions} reviewPurchase={reviewPurchaseCost} key={JSON.stringify([uid, noteId])} uid={uid} initialNoteId={noteId} notes={notes.filter(note => note.id !== sewingNoteId && !note.id.startsWith(restockPrefix))} orders={photoOrders} customers={visibleCustomers} materialsOpen={view === "materiais"} openMaterials={() => setView("materiais")} openTasks={() => setView("afazeres")} openNote={id => setView("notas", id)} onCompleteMaterials={(id, ids, purchase) => updateMaterialPurchase(id, ids, purchase ? "complete" : "reopen", undefined, purchase)} />}
@@ -2267,7 +2258,7 @@ export default function HomePage() {
           />}
 
 
-          {view === "mais" && <><MoreView interfaceAppearance={interfaceAppearance} firebaseState={firebaseState} dark={dark} setDark={setDark} privateValues={privateValues} requestPrivacy={requestPrivacy} uiSize={uiSize} setUiSize={setUiSize} notificationsEnabled={notificationsEnabled} setNotificationsEnabled={changeNotifications} notificationBusy={notificationBusy} webPushReady={!!webPushSetup} webPushMessage={webPushMessage} testNotifications={testNotifications} user={user} onSignOut={signOutGoogle} onReset={resetAllData} resetting={resetting} /><section className="panel settings-card"><div className="settings-icon"><Settings size={20} /></div><h3>Conexões de IA</h3><a className="secondary" href="/mcp/connect">Gerenciar acesso ao Psyzon GO</a></section><BackupSettings key={uid} user={user} /><InterfaceSoundSettings {...interfaceSounds} consoleTheme={consoleTheme} /><PaymentFeedbackSettings key={uid} uid={uid} /></>}
+          {view === "mais" && <SettingsWorkspace uid={uid} consoleTheme={consoleTheme} interfaceSounds={interfaceSounds} interfaceAppearance={interfaceAppearance} firebaseState={firebaseState} dark={dark} setDark={setDark} privateValues={privateValues} requestPrivacy={requestPrivacy} uiSize={uiSize} setUiSize={setUiSize} notificationsEnabled={notificationsEnabled} setNotificationsEnabled={changeNotifications} notificationBusy={notificationBusy} webPushReady={!!webPushSetup} webPushMessage={webPushMessage} testNotifications={testNotifications} user={user} onSignOut={signOutGoogle} onReset={resetAllData} resetting={resetting} />}
         </section>
       </main>
 
@@ -2293,64 +2284,6 @@ export default function HomePage() {
       {toast && <div className="toast"><Check size={17} />{toast}</div>}
     </div>
   );
-}
-
-function Dashboard({ consoleHome, alerts, orderTasks, today, sewingTotal, userName, orders, deliveredReceivables, pending, payable, nextPayables, debtorsCount, overdue, urgent, dtfAlertCount, openDtfAlerts, displayMoney, displayTotal, setModal, setView }: any) {
-  const byDeadline = (a: Order, b: Order) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999");
-  const priorityOrders = [
-    ...orders.filter((order: Order) => order.status !== "Orçamento").sort(byDeadline),
-    ...[...deliveredReceivables].sort(byDeadline),
-  ].slice(0, 3);
-  const date = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long" }).format(new Date());
-  return <>
-    {consoleHome || <div className="page-heading">
-      <div><span className="eyebrow">VISÃO DE HOJE</span><div className="greeting-row"><TypedHeading>{userName ? `Bom dia, ${userName}.` : "Bom dia."}</TypedHeading><button className="notes-entry-button" onClick={() => setView("notas")}><NotebookPen size={16} /> Bloco de notas</button></div><p>{date.charAt(0).toUpperCase() + date.slice(1)} · Tudo sob controle.</p></div>
-      <button className="primary" onClick={() => setModal("pedido")}><Plus size={18} /> Novo pedido <kbd>N</kbd></button>
-    </div>
-    }
-    {dtfAlertCount > 0 && <button type="button" className="dashboard-dtf-alert" onClick={openDtfAlerts}><AlertTriangle size={18} /><span><b>DTF a pedir</b><small>{dtfAlertCount} {dtfAlertCount === 1 ? "pedido próximo do prazo ou atrasado" : "pedidos próximos do prazo ou atrasados"}</small></span><ChevronRight size={17} /></button>}
-    <div className="metric-grid sewing-metrics">
-      <Metric icon={WalletCards} label="A pagar" value={<CountUp value={payable} format={displayTotal} />} detail={<span>Contas pendentes</span>} onClick={() => setView("financeiro")} />
-      <Metric icon={CircleDollarSign} label="A receber" value={<CountUp value={pending} format={displayTotal} />} detail={<span className="metric-detail-stack"><span>{debtorsCount} {debtorsCount === 1 ? "cliente pendente" : "clientes pendentes"}</span><span className="next-payables"><span>A pagar em {nextPayables.label}</span><b><CountUp value={nextPayables.total} format={displayTotal} /></b></span></span>} onClick={() => setView("financeiro")} />
-      <Metric icon={Boxes} label="Produção" value={<><CountUp value={orders.length} /> {orders.length === 1 ? "pedido" : "pedidos"}</>} detail={<><span>{urgent.length} {urgent.length === 1 ? "entrega próxima" : "entregas próximas"}</span>{overdue.length > 0 && <b className="negative">{overdue.length} atrasado</b>}</>} onClick={() => setView("producao")} />
-      <Metric icon={Spool} label="Costureiras · A pagar" value={<CountUp value={sewingTotal} format={displayTotal} />} detail={<span>Saldo e descontos</span>} onClick={() => setView("costureiras")} />
-    </div>
-
-    <div className="dashboard-grid">
-      <div className="main-column">
-        {overdue.length > 0 && <section className="attention-card"><div className="section-title"><div><span className="alert-dot" /><h2>Precisa da sua atenção</h2></div><span>{overdue.length + debtorsCount} pendências</span></div>{overdue.slice(0, 1).map((order: Order) => <button key={order.id} onClick={() => setView("producao")}><span className="attention-icon"><Clock3 size={18} /></span><span><b>Pedido de {order.customer} está atrasado</b><small>{order.customer} · {order.product}</small></span><strong>{dueLabel(order.dueDate, order.status)}</strong><ChevronRight size={17} /></button>)}</section>}
-        <section className="panel">
-          <div className="section-title"><div><h2>Hoje</h2><span className="count">{priorityOrders.length}</span></div><button onClick={() => setView("producao")}>Ver produção <ChevronRight size={16} /></button></div>
-          <div className="today-list">{priorityOrders.map((order: Order) => {
-            const items = (alerts as Map<string, OrderAlert[]>).get(order.id) ?? [];
-            const action = nextOrderAction(order, items, (orderTasks as ReadonlyMap<string, Task[]>).get(order.id) ?? []);
-            const urgent = urgentOrder(order,today);
-            return <div className="today-row" data-urgent={urgent} key={order.id}>
-              <div><b>{order.customer}</b><small>{order.product}{order.orderKind !== "collection" && ` · ${order.quantity} un.`}</small>
-                {action && <div className="today-alerts"><button type="button" title={"detail" in action ? action.detail : undefined} onClick={() => setView(action.view, "id" in action ? action.id : undefined)}>{action.title}{"pending" in action && " · " + displayTotal(action.pending)} <ChevronRight size={13} aria-hidden="true" /></button></div>}
-              </div>
-              <span className={`due ${urgent ? "danger" : dueTone(order.dueDate,order.status)}`}>{order.orderKind === "collection" ? "Só cobrança" : dueLabel(order.dueDate,order.status)}</span>
-            </div>;
-          })}{!priorityOrders.length && <p className="finance-empty">Nenhuma próxima ação.</p>}</div>
-        </section>
-        <section className="panel"><div className="section-title"><div><h2>Próximas entregas</h2></div><button onClick={() => setView("producao")}>Ver todas <ChevronRight size={16} /></button></div><div className="delivery-list">{[...orders].sort((a: Order,b: Order)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")).slice(0, 4).map((order: Order) => <div className="delivery-row" data-urgent={urgentOrder(order,today)} key={order.id}><div className="avatar">{order.customer.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div><div className="delivery-customer"><b>{order.customer}</b><small>{order.quantity} {order.product.toLowerCase()}</small></div><div className="delivery-date"><small>PRAZO</small><b>{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(new Date(`${order.dueDate}T00:00:00`))}</b></div><div className="progress-cell"><ProgressBar value={statusProgress[order.status]} label={`Produção de ${order.customer}`} /><small>{order.status} · <CountUp value={statusProgress[order.status]} />%</small></div><div className="pending-cell"><small>PENDENTE</small><b>{displayMoney(order.receivable ?? Math.max(0, order.total - order.paid))}</b></div><ChevronRight size={17} /></div>)}</div></section>
-      </div>
-      <aside className="side-column">
-        <section className="panel quick-panel"><div className="section-title"><h2>Ações rápidas</h2></div><button onClick={() => setModal("pedido")}><Boxes size={18} /><span><b>Novo pedido</b><small>Produção e prazo</small></span><Plus size={17} /></button><button onClick={() => setModal("cliente")}><UsersRound size={18} /><span><b>Novo cliente</b><small>Cadastro essencial</small></span><Plus size={17} /></button><button onClick={() => setView("financeiro")}><WalletCards size={18} /><span><b>Contas a pagar e receber</b><small>Despesas mensais</small></span><ChevronRight size={17} /></button></section>
-
-      </aside>
-    </div>
-  </>;
-}
-
-function MoreView({ interfaceAppearance, firebaseState, dark, setDark, privateValues, requestPrivacy, uiSize, setUiSize, notificationsEnabled, setNotificationsEnabled, notificationBusy, webPushReady, webPushMessage, testNotifications, user, onSignOut, onReset, resetting }: any) {
-  const sizes: { value: UISize; label: string; hint: string }[] = [
-    { value: "compact", label: "Pequena", hint: "90%" },
-    { value: "comfortable", label: "Normal", hint: "100%" },
-    { value: "large", label: "Grande", hint: "114%" },
-    { value: "extra-large", label: "Muito grande", hint: "128%" },
-  ];
-  return <><div className="page-heading compact"><div><span className="eyebrow">PREFERÊNCIAS</span><h1>Configurações</h1></div></div><AppearanceSettings {...interfaceAppearance} /><div className="settings-grid"><section className="panel settings-card"><div className="settings-icon"><Settings size={20} /></div><div><h3>Aparência e privacidade</h3></div><label><span><b>Tema escuro</b><small>Mais confortável à noite</small></span><input type="checkbox" checked={dark} onChange={(event) => setDark(event.target.checked)} /></label><label><span><b>Ocultar totais financeiros</b><small>Somente A pagar e A receber</small></span><input type="checkbox" checked={privateValues} onChange={(event) => requestPrivacy(event.target.checked)} /></label><div className="interface-size"><span><b>Tamanho das letras</b><small>Escolha um tamanho confortável para ler sem forçar a vista</small></span><div>{sizes.map((size) => <button key={size.value} type="button" aria-pressed={uiSize === size.value} className={uiSize === size.value ? "active" : ""} onClick={() => setUiSize(size.value)}><b>{size.label}</b><small>{size.hint}</small></button>)}</div></div></section><section className="panel settings-card"><div className="settings-icon"><Bell size={20} /></div><div><h3>Alertas importantes</h3></div><label><span><b>Notificações do sistema</b><small>{Capacitor.isNativePlatform() ? "Lembretes às 08:00, 14:00 e 19:00" : "Aviso diário de pendências a partir das 08:00, mesmo com o site fechado"}</small></span><input type="checkbox" checked={notificationsEnabled} disabled={notificationBusy || (!Capacitor.isNativePlatform() && !webPushReady)} onChange={(event) => setNotificationsEnabled(event.target.checked)} /></label>{!Capacitor.isNativePlatform() && <>{webPushMessage && <div className="settings-note" role="status"><AlertTriangle size={16} /><span>{webPushMessage}</span></div>}{notificationsEnabled && <button className="secondary" type="button" disabled={notificationBusy} onClick={testNotifications}><Bell size={16} /> Enviar teste neste dispositivo</button>}</>}</section><section className="panel settings-card settings-data"><div className="settings-icon"><BriefcaseBusiness size={20} /></div><div><h3>Dados e sincronização</h3></div><div className={`connection-box ${firebaseState}`}><span /><div><b>{firebaseState === "live" ? "Firestore conectado" : firebaseState === "error" ? "Falha na sincronização" : "Conectando ao Firestore"}</b><small>{firebaseState === "live" ? "Alterações sincronizadas em tempo real" : "Verificando a conexão com os dados"}</small></div></div><div className="account-row"><span><b>{user.displayName || "Conta Google"}</b><small>{user.email}</small></span><button className="secondary" onClick={onSignOut}><LogOut size={16} /> Sair</button></div><div className="danger-zone"><div><b>Resetar todos os dados</b><small>Apaga pedidos, clientes, contas e movimentações desta conta.</small></div><button className="danger-button" onClick={onReset} disabled={resetting}><RotateCcw size={16} /> {resetting ? "Apagando…" : "Resetar tudo"}</button></div></section></div></>;
 }
 
 function OrderDtfField({ value = "none" }: { value?: OrderDtfStatus }) {

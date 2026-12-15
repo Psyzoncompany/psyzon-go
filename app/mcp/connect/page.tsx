@@ -76,7 +76,7 @@ export default function McpConnect() {
     {ready && !user && <button className="primary" disabled={busy} onClick={() => void run(async () => { await signInWithPopup(getAuth(), new GoogleAuthProvider()); })}>Entrar com Google</button>}
     {user && <><p>Conta conectada <strong>{user.email}</strong></p>
       {client && <><h2>{client.clientName}</h2><p>Poderá consultar pedidos, clientes, contas a pagar e receber, materiais, costureiras, notas e afazeres desta conta.</p>
-        <p>Acesso válido por 30 dias. Você pode removê-lo a qualquer momento.</p><p className="mcp-destination">Retorno para {client.redirect}</p>
+        <p>Acesso válido por 1 ano. Você pode removê-lo a qualquer momento.</p><p className="mcp-destination">Retorno para {client.redirect}</p>
         <button className="primary" disabled={busy} onClick={() => void run(authorize)}><Link2 size={18} /> {busy ? "Autorizando…" : "Permitir consultas"}</button></>}
       {!connecting && <><p>Endereço para adicionar ao seu aplicativo de IA</p><code>https://psyzon-go.vercel.app/api/mcp</code>
         <h2>Acessos autorizados</h2>{!connections.length && <p>Nenhuma conexão ativa.</p>}

@@ -2,7 +2,7 @@
 
 Servidor publicado em `https://psyzon-go.vercel.app/api/mcp`.
 
-Em Configurações, abra **Conexões de IA** para consultar e remover os acessos autorizados. A autorização usa a mesma conta Google do site, vale por 30 dias e permite apenas consultas. Remover uma conexão invalida seus tokens de acesso e renovação.
+Em Configurações, abra **Conexões de IA** para consultar e remover os acessos autorizados. A autorização usa a mesma conta Google do site, vale por 1 ano (365 dias) e permite apenas consultas. Remover uma conexão invalida seus tokens de acesso e renovação.
 
 ## Conectar no Codex
 

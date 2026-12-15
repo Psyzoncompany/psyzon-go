@@ -71,6 +71,11 @@ test("OAuth PKCE, token rotation, tenant isolation, read-only tools and revocati
   await expectStatus(() => exchangeMcpToken(jsonRequest("/token", { ...exchange, code_verifier: secret() })), 400);
   await expectStatus(() => exchangeMcpToken(jsonRequest("/token", { ...exchange, resource: "https://attacker.example" })), 400);
   const tokens = await (await exchangeMcpToken(jsonRequest("/token", exchange))).json();
+  const renewal = (await db.doc(`mcpSecurity/refresh-${digest(tokens.refresh_token)}`).get()).data();
+  const authorizedGrant = (await db.doc(`mcpSecurity/grant-${renewal!.grantId}`).get()).data();
+  assert.equal(authorizedGrant!.expiresAt - authorizedGrant!.createdAt, 365 * 86400_000);
+  assert.equal(renewal!.expiresAt, authorizedGrant!.expiresAt);
+  assert.equal(tokens.expires_in, 3600);
   await expectStatus(() => exchangeMcpToken(jsonRequest("/token", exchange)), 400);
   const identity = await authenticateMcp(new Request(mcpResource, { headers: { Authorization: `Bearer ${tokens.access_token}` } }));
   assert.equal(identity.uid, uid);
@@ -103,6 +108,7 @@ test("OAuth PKCE, token rotation, tenant isolation, read-only tools and revocati
 
   const refresh = { grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: client.client_id, resource: mcpResource };
   const next = await (await exchangeMcpToken(jsonRequest("/token", refresh))).json();
+  assert.equal((await db.doc(`mcpSecurity/refresh-${digest(next.refresh_token)}`).get()).get("expiresAt"), authorizedGrant!.expiresAt);
   await expectStatus(() => exchangeMcpToken(jsonRequest("/token", refresh)), 400);
   assert.notEqual(next.access_token, tokens.access_token);
   const connections = await (await manageMcpConnections(new Request(`${mcpOrigin}/connections`, { headers: { Authorization: `Bearer ${account.idToken}` } }))).json();

@@ -50,7 +50,7 @@ export async function authorizeMcp(request: Request) {
   const code = secret();
   const now = Date.now();
   const batch = getAdminFirestore().batch();
-  batch.set(store().doc(`grant-${grantId}`), { uid: identity.uid, clientId: auth.clientId, clientName: auth.clientName, createdAt: now, expiresAt: now + 30 * 86400_000, revoked: false });
+  batch.set(store().doc(`grant-${grantId}`), { uid: identity.uid, clientId: auth.clientId, clientName: auth.clientName, createdAt: now, expiresAt: now + 365 * 86400_000, revoked: false });
   batch.set(store().doc(`code-${digest(code)}`), { grantId, clientId: auth.clientId, redirect: auth.redirect, challenge: auth.challenge, expiresAt: now + 300_000 });
   await batch.commit();
   const redirect = new URL(auth.redirect);

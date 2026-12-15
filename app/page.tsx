@@ -1,4 +1,9 @@
 "use client";
+import ConnectionErrorScreen from "./components/shell/ConnectionErrorScreen";
+import AuthScreenV2 from "./components/shell/AuthScreenV2";
+import NavButton from "./components/shell/NavButton";
+import StartupLoading from "./components/shell/StartupLoading";
+import Metric from "./components/dashboard/Metric";
 import { CountUp, ProgressBar } from "./MotionValue";
 
 import Image from "next/image";
@@ -2290,31 +2295,6 @@ export default function HomePage() {
   );
 }
 
-
-function ConnectionErrorScreen({ message }: { message: string }) {
-  return <main className="auth-screen auth-screen-v2"><section className="auth-shell"><div className="auth-showcase"><div className="auth-logo"><img src="/brand-mark.webp" width="54" height="54" alt="PSYZON GO" /><span><b>PSYZON</b><small>GO</small></span></div><div className="auth-message"><span className="auth-kicker">GESTÃO QUE ACOMPANHA SUA PRODUÇÃO</span><h1>Controle a empresa.<br />Sem perder o ritmo.</h1><p>Pedidos, clientes, produção e financeiro trabalhando juntos em uma visão simples.</p></div><div className="auth-benefits"><span><Check size={15} /><b>Dados centralizados</b></span><span><Check size={15} /><b>Sincronização em tempo real</b></span><span><Check size={15} /><b>Custos e prazos sob controle</b></span></div></div><div className="auth-access"><div><span className="auth-kicker">CONFIGURAÇÃO DO FIRESTORE</span><h2>Não foi possível abrir os dados.</h2><p>{message}</p></div><button className="google-button" onClick={() => window.location.reload()}><RotateCcw size={17} /><b>Tentar novamente</b></button><div className="auth-security"><span><span /></span><div><b>Cloud Firestore</b><small>O login Google foi removido nesta etapa.</small></div></div><small className="auth-version">PSYZON COMPANY · OPERAÇÃO EM TEMPO REAL</small></div></section></main>;
-}
-
-function AuthScreenV2({ error, onSignIn }: { error: string; onSignIn: () => void }) {
-  return <main className="auth-screen auth-screen-v2"><section className="auth-shell"><div className="auth-showcase"><div className="auth-logo"><img src="/brand-mark.webp" width="54" height="54" alt="PSYZON GO" /><span><b>PSYZON</b><small>GO</small></span></div><div className="auth-message"><span className="auth-kicker">GESTÃO QUE ACOMPANHA SUA PRODUÇÃO</span><h1>Controle a empresa.<br />Sem perder o ritmo.</h1><p>Pedidos, clientes, produção e financeiro trabalhando juntos em uma visão simples.</p></div><div className="auth-benefits"><span><Check size={15} /><b>Dados privados por conta</b></span><span><Check size={15} /><b>Sincronização em tempo real</b></span><span><Check size={15} /><b>Custos e prazos sob controle</b></span></div></div><div className="auth-access"><div><span className="auth-kicker">ACESSO SEGURO</span><h2>Bem-vindo ao seu centro de operação.</h2><p>Entre com sua conta Google para acessar seus dados no Firestore.</p></div><button className="google-button" onClick={onSignIn}><span>G</span><b>Continuar com Google</b><ChevronRight size={17} /></button>{error && <p className="auth-error" role="alert">{error}</p>}<div className="auth-security"><span><span /></span><div><b>Conexão protegida</b><small>Seus dados ficam vinculados somente à sua conta.</small></div></div><small className="auth-version">PSYZON COMPANY · OPERAÇÃO EM TEMPO REAL</small></div></section></main>;
-}
-
-
-function NavButton({ item, active, onClick }: { item: (typeof navItems)[number]; active: boolean; onClick: () => void }) {
-  const Icon = item.icon;
-  return <button className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={onClick} title={item.label} aria-label={item.label}><Icon size={20} /><span>{item.label}</span></button>;
-}
-
-function StartupLoading({ firstName }: { firstName?: string }) {
-  return <main className="loading-state" role="status" aria-label="Carregando Psyzon GO">
-    <div className="loading-brand">
-      <Image src="/brand-mark.webp" alt="Psyzon GO" width={72} height={72} priority />
-      <h1>{firstName ? `Boas-vindas, ${firstName}!` : "Boas-vindas ao Psyzon GO"}</h1>
-      <div className="loading-track" aria-hidden="true"><span /></div>
-    </div>
-  </main>;
-}
-
 function Dashboard({ consoleHome, alerts, orderTasks, today, sewingTotal, userName, orders, deliveredReceivables, pending, payable, nextPayables, debtorsCount, overdue, urgent, dtfAlertCount, openDtfAlerts, displayMoney, displayTotal, setModal, setView }: any) {
   const byDeadline = (a: Order, b: Order) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999");
   const priorityOrders = [
@@ -2361,11 +2341,6 @@ function Dashboard({ consoleHome, alerts, orderTasks, today, sewingTotal, userNa
       </aside>
     </div>
   </>;
-}
-
-function Metric({ icon: Icon, label, value, detail, onClick }: any) {
-  const Tag = onClick ? "button" : "div";
-  return <Tag className="metric-card" onClick={onClick}><div className="metric-top"><span><Icon size={19} /></span><small>{label}</small>{onClick && <ChevronRight size={16} />}</div><strong>{value}</strong><div className="metric-detail">{detail}</div></Tag>;
 }
 
 function MoreView({ interfaceAppearance, firebaseState, dark, setDark, privateValues, requestPrivacy, uiSize, setUiSize, notificationsEnabled, setNotificationsEnabled, notificationBusy, webPushReady, webPushMessage, testNotifications, user, onSignOut, onReset, resetting }: any) {

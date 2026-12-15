@@ -2262,7 +2262,7 @@ export default function HomePage() {
           />}
 
 
-          {view === "mais" && <><MoreView interfaceAppearance={interfaceAppearance} firebaseState={firebaseState} dark={dark} setDark={setDark} privateValues={privateValues} requestPrivacy={requestPrivacy} uiSize={uiSize} setUiSize={setUiSize} notificationsEnabled={notificationsEnabled} setNotificationsEnabled={changeNotifications} notificationBusy={notificationBusy} webPushReady={!!webPushSetup} webPushMessage={webPushMessage} testNotifications={testNotifications} user={user} onSignOut={signOutGoogle} onReset={resetAllData} resetting={resetting} /><BackupSettings key={uid} user={user} /><InterfaceSoundSettings {...interfaceSounds} consoleTheme={consoleTheme} /><PaymentFeedbackSettings key={uid} uid={uid} /></>}
+          {view === "mais" && <><MoreView interfaceAppearance={interfaceAppearance} firebaseState={firebaseState} dark={dark} setDark={setDark} privateValues={privateValues} requestPrivacy={requestPrivacy} uiSize={uiSize} setUiSize={setUiSize} notificationsEnabled={notificationsEnabled} setNotificationsEnabled={changeNotifications} notificationBusy={notificationBusy} webPushReady={!!webPushSetup} webPushMessage={webPushMessage} testNotifications={testNotifications} user={user} onSignOut={signOutGoogle} onReset={resetAllData} resetting={resetting} /><section className="panel settings-card"><div className="settings-icon"><Settings size={20} /></div><h3>Conexões de IA</h3><a className="secondary" href="/mcp/connect">Gerenciar acesso ao Psyzon GO</a></section><BackupSettings key={uid} user={user} /><InterfaceSoundSettings {...interfaceSounds} consoleTheme={consoleTheme} /><PaymentFeedbackSettings key={uid} uid={uid} /></>}
         </section>
       </main>
 

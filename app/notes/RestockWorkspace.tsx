@@ -1,7 +1,7 @@
 "use client";
 import { CountUp } from "../MotionValue";
 
-import { ArrowUpRight, Check, PackagePlus, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Check, PackagePlus, Pencil, Plus, Printer, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import NoteDialog from "./NoteDialog";

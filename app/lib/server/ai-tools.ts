@@ -657,6 +657,7 @@ const operationalTools = new Set(["get_production_plan", "get_orders", "get_mate
 const tools = [getProductionPlan, getFinancialSummary, getTransactions, getOrders, getClients, getMonthlyComparison, getOpenFinance, getSewingSummary, getMaterials, getNotes, getTasks, getDtfOrders, getPriorityActions, getProfitAnalysis, getOrderCostEstimate, searchSystem, getMercadoPagoSummary, updateOrderStatus, updateTransactionCategory, createFinancialAdjustment, deleteTransaction];
 const registry = new Map(tools.map((tool) => [tool.declaration.name, tool]));
 export const geminiToolDeclarations = tools.map((tool) => tool.declaration);
+export const readOnlyAIToolDeclarations = tools.filter(tool => tool.riskLevel === 1 && !tool.requiresConfirmation).map(tool => tool.declaration);
 export const availableAITools = (financialAnalysis: boolean) => geminiToolDeclarations.filter(tool => financialAnalysis || operationalTools.has(tool.name));
 
 export async function executeAITool(name: string, args: ToolArguments, context: AIToolContext) {

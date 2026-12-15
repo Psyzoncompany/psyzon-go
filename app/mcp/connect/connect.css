@@ -1,0 +1,12 @@
+.mcp-connect { min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font-family:var(--font-geist),sans-serif; }
+.mcp-connect-card { width:min(100%,560px);padding:32px;display:grid;gap:18px; }
+.mcp-connect-card h1 { font-size:28px;margin:0; }
+.mcp-connect-card h2 { font-size:18px;margin:0; }
+.mcp-connect-card p { margin:0;line-height:1.6;overflow-wrap:anywhere; }
+.mcp-connect-card code { padding:12px;border-radius:10px;background:var(--bg);overflow-wrap:anywhere; }
+.mcp-connect-card button { min-height:44px;justify-content:center; }
+.mcp-connect-card [role=alert] { color:var(--danger,#b93c52); }
+.mcp-destination { font-size:12px;color:var(--muted); }
+.mcp-connection { display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap; }
+.mcp-connection small { display:block;color:var(--muted);margin-top:5px; }
+@media(max-width:480px) { .mcp-connect { padding:14px; }.mcp-connect-card { padding:22px; } }

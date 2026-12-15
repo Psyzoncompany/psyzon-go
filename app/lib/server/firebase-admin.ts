@@ -36,6 +36,10 @@ export function getAdminFirestore(): Firestore {
   return getFirestore(adminApp());
 }
 
+export function getAdminAuth() {
+  return getAuth(adminApp());
+}
+
 export async function verifyFirebaseIdToken(idToken: string): Promise<FirebaseIdentity> {
   const decodedToken = await getAuth(adminApp()).verifyIdToken(idToken, true);
   const signInProvider = typeof decodedToken.firebase?.sign_in_provider === "string"

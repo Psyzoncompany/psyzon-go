@@ -11,7 +11,6 @@ import { financeDate, financeStatus, recurrenceLabel, sortedBills } from "./fina
 import { Check, Pencil, Plus, Trash2, Undo2, X, ReceiptText, ArrowDownLeft, WalletCards, CheckCheck, ArrowUpRight } from "lucide-react";
 import { billDueDate, billIsSettled, currentBillExpense, financialSummary, localDateValue, futurePayables, type Bill, type CustomerBalance } from "./finance-model";
 
-import { customerNameKey } from "./finance-model";
 export type BillInput = Omit<Bill, "id" | "createdAt" | "lastPaidMonth" | "paidInstallments" | "settled">;
 type Expense = { id: string; description: string; amount: number; type: string; transactionDate?: string; createdAt?: unknown; category?: string; source?: string; billId?: string };
 type Props = {

@@ -1,4 +1,6 @@
 "use client";
+import CreateModalV2, { type CreateKind } from "./components/orders/CreateModal";
+import OrderEditModal from "./components/orders/OrderEditModal";
 import Dashboard from "./components/dashboard/Dashboard";
 import SettingsWorkspace from "./components/settings/SettingsWorkspace";
 import type { UISize } from "./components/settings/SettingsPreferences";
@@ -10,10 +12,8 @@ import StartupLoading from "./components/shell/StartupLoading";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import type { BusinessNote } from "./NotesWorkspace";
-import { OrderKindPicker, SpecialOrderFields } from "./OrderKindFields";
 import { readSpecialOrder } from "./special-order";
-import { orderStages, specialOrderLabels, type SpecialOrderKind } from "./order-model";
-import OrderPricingFields from "./OrderPricingFields";
+import { orderStages } from "./order-model";
 import { acceptFirestoreWrite } from "./local-firestore-write";
 import { FinanceIntentConflict, financeConnectionFailure, queueFinanceIntent, readFinanceIntents, receiptOrderState, updateFinanceIntent, type FinanceIntent } from "./offline-finance";
 import { readShirtMix, poloPieces, shirtOrderPrice, suggestedShirtPrice, validateShirtOrderPrice } from "./order-pricing";
@@ -45,7 +45,7 @@ import { synchronizedOrderQuantities } from "./order-quantity-sync";
 import { dtfCanBeQueued, dtfSourceOrderId, indexDtfCustomerLinks, missingProductionDtf } from "./dtf-links";
 import ProductionChecklistWindow from "./ProductionChecklistWindow";
 import { changeDtfPrints, dtfForCustomer, readDtfPrints, type DtfInput, type DtfOrder, type DtfPrintChange, type DtfStage } from "./dtf-model";
-import { dueTone, normalizeOrderStatus, orderDtfStatus, orderStatuses, type Order, type OrderDtfStatus, type OrderStatus } from "./order-model";
+import { dueTone, normalizeOrderStatus, orderStatuses, type Order, type OrderDtfStatus, type OrderStatus } from "./order-model";
 import { billIsSettled, billPaymentId, billReversal, billSettlementAfterEdit, currentBillExpense, customerAdjustments, customerBalances, customerNameKey, customerReceipt, customerRefund, financialSummary, localDateValue, nextMonthPayables, orderReceivables, roundMoney, type Bill, type Customer, type CustomerBalance } from "./finance-model";
 import { makeId, millis, newDraft, readDocument, serializeDraft } from "./notes-model";
 import { fabricHistoryEntry, historyDate, historyRows, legacyFabricPurchases, materialHistoryId, pendingFabric, validateHistoryInput, type HistoryEntry, type HistoryInput } from "./history-model";
@@ -120,7 +120,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PictureInPicture2,
-  Plus,
   Printer,
   Search,
   Settings,
@@ -135,7 +134,6 @@ import {
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
-type CreateKind = "pedido" | "cliente" | "orcamento";
 
 type DocumentPictureInPictureController = {
   window: Window | null;
@@ -171,7 +169,6 @@ const SewingWorkspace = dynamic(() => import("./SewingWorkspace"), { ssr: false 
 const MonthlyClosingWorkspace = dynamic(() => import("./MonthlyClosingWorkspace"), { ssr: false });
 const ConsoleHome = dynamic(() => import("./ConsoleHome"));
 const AtelierDashboard = dynamic(() => import("./AtelierDashboard"), { ssr: false });
-const OrderPhotoField = dynamic(() => import("./OrderPhotoField"), { ssr: false });
 const PhotoOptimization = dynamic(() => import("./PhotoOptimization"), { ssr: false });
 const PSYZONAI = dynamic(() => import("./PSYZONAIWorkspace"), { ssr: false });
 const NotesWorkspace = dynamic(() => import("./NotesWorkspace"), { ssr: false });
@@ -241,12 +238,6 @@ function userCollection(uid: string, name: UserCollection) {
 
 function userDocument(uid: string, name: UserCollection, id: string) {
   return doc(getFirestore(getApps()[0]), "users", uid, name, id);
-}
-
-function isoOffset(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
 }
 
 const statusProgress: Record<OrderStatus, number> = {
@@ -2284,36 +2275,4 @@ export default function HomePage() {
       {toast && <div className="toast"><Check size={17} />{toast}</div>}
     </div>
   );
-}
-
-function OrderDtfField({ value = "none" }: { value?: OrderDtfStatus }) {
-  return <label className="full">DTF<select name="dtfStatus" aria-label="DTF" defaultValue={value}>{Object.entries(orderDtfStatus).map(([status, label]) => <option key={status} value={status}>{label}</option>)}</select></label>;
-}
-
-function CreateModalV2({ customers, kind, setKind, close, onSubmit }: { customers: Customer[]; kind: CreateKind; setKind: (kind: CreateKind) => void; close: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> }) {
-  const [photoBusy, setPhotoBusy] = useState(false);
-  const saving = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const dismiss = () => { if (!saving.current) close(); };
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (saving.current) return;
-    saving.current = true;
-    setBusy(true);
-    try {
-      await onSubmit(event);
-    } finally { saving.current = false; setBusy(false); }
-  };
-  const [orderKind, setOrderKind] = useState<SpecialOrderKind>();
-  const special = kind === "pedido" ? orderKind : undefined;
-  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && dismiss()}><aside className="modal" role="dialog" aria-modal="true" aria-busy={busy} aria-labelledby="create-title"><header><h2 id="create-title">{kind === "orcamento" ? "Novo orçamento" : kind === "pedido" ? "Novo pedido" : "Novo cliente"}</h2><button onClick={dismiss} disabled={busy} aria-label="Fechar"><X size={20} /></button></header><div className="create-tabs"><button className={kind === "pedido" ? "active" : ""} disabled={busy} onClick={() => setKind("pedido")}>Pedido</button><button className={kind === "orcamento" ? "active" : ""} disabled={busy} onClick={() => setKind("orcamento")}>Orçamento</button><button className={kind === "cliente" ? "active" : ""} disabled={busy} onClick={() => setKind("cliente")}>Cliente</button></div><form key={kind} onSubmit={submit} aria-busy={busy}>{kind !== "cliente" ? <><label className="full">Cliente<input name="customer" required autoFocus maxLength={120} list="order-customers" /></label><datalist id="order-customers">{customers.map(customer => <option key={customer.id} value={customer.name} />)}</datalist><label className="full">WhatsApp<input name="phone" inputMode="tel" maxLength={40} /></label>{kind === "pedido" && <OrderKindPicker kind={special} change={setOrderKind} />}
-  {special ? <><input type="hidden" name="orderKind" value={special} /><SpecialOrderFields key={special} kind={special} defaultDeadline={isoOffset(7)} /></> : <>
-  <label className="full">Produto<input name="product" required maxLength={160} /></label><OrderPricingFields /><div className="form-row"><label>Prazo<input name="dueDate" type="date" defaultValue={isoOffset(7)} required /></label>{kind !== "orcamento" && <label>Valor recebido<input name="paid" type="number" min="0" step="0.01" defaultValue="0" /></label>}</div><OrderDtfField /></>}{special !== "collection" && <OrderPhotoField onBusyChange={setPhotoBusy} />}<label className="full">Observação<textarea name="notes" rows={3} /></label></> : <><label className="full">Nome<input name="name" required autoFocus maxLength={120} /></label><label className="full">WhatsApp<input name="phone" inputMode="tel" maxLength={40} /></label><label className="full">Empresa (opcional)<input name="company" maxLength={160} /></label></>}<footer><button type="button" className="secondary" onClick={dismiss} disabled={busy}>Cancelar</button><button type="submit" className="primary" disabled={photoBusy || busy}><Check size={17} /> {busy ? "Salvando…" : "Salvar"}</button></footer></form></aside></div>;
-}
-
-function OrderEditModal({ order, close, onSubmit, busy=false }: { busy?: boolean; order: Order; close: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
-  const [photoBusy, setPhotoBusy] = useState(false);
-  const [addingPayment, setAddingPayment] = useState(false);
-  const special = order.orderKind;
-  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}><aside className="modal edit-order-modal"><header><div><span className="eyebrow">CORRIGIR PEDIDO</span><h2>Editar pedido</h2>{special && <small>{specialOrderLabels[special]}</small>}</div><button onClick={close} aria-label="Fechar"><X size={20} /></button></header><form onSubmit={onSubmit} aria-busy={busy}><label className="full">Cliente<input name="customer" required autoFocus defaultValue={order.customer} /></label><label className="full">WhatsApp<input name="phone" inputMode="tel" defaultValue={order.phone ?? ""} /></label>{special ? <SpecialOrderFields kind={special} order={order} /> : <><label className="full">Produto<input name="product" required defaultValue={order.product} /></label><OrderPricingFields order={order} editChecklist /><div className="form-row"><label>Prazo<input name="dueDate" type="date" required defaultValue={order.dueDate} /></label><label>Valor recebido<input name="paid" type="number" min="0" step="0.01" defaultValue={order.paid} /></label></div></>}{order.status !== "Orçamento" && <div className="full">{addingPayment ? <label>Novo pagamento<input name="partialPayment" type="number" min="0.01" step="0.01" required autoFocus /></label> : <button type="button" className="secondary" onClick={() => setAddingPayment(true)}><Plus size={16} /> Adicionar pagamento</button>}</div>}{special !== "collection" && <label className="full">Status<select name="status" defaultValue={order.status}>{orderStages(order).map((status) => <option key={status}>{status}</option>)}</select></label>}{!special && order.status !== "Orçamento" && <label className="full">Data combinada para pagamento<input name="paymentDueDate" type="date" defaultValue={order.paymentDueDate ?? ""} /></label>}{!special && <OrderDtfField value={order.dtfStatus} />}{!special && order.status !== "Orçamento" && <div className="form-row"><label>Custo de DTF (R$)<input name="dtfCost" type="number" min="0" max="100000000" step="0.01" defaultValue={order.dtfCost ?? ""} /></label><label>Outros custos avulsos (R$)<input name="otherCost" type="number" min="0" max="100000000" step="0.01" defaultValue={order.otherCost ?? ""} /></label></div>}{special !== "collection" && <OrderPhotoField initialValue={order.photoData} onBusyChange={setPhotoBusy} />}<label className="full">Observação<textarea name="notes" rows={3} defaultValue={order.notes ?? ""} /></label><footer><button type="button" className="secondary" onClick={close}>Cancelar</button><button type="submit" className="primary" disabled={photoBusy||busy}><Check size={17} /> {busy?"Salvando…":"Salvar alterações"}</button></footer></form></aside></div>;
 }

@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles, Boxes, ChevronRight, History, Home, KeyRound, Layers, ListChecks, MoreHorizontal, NotebookPen, Printer, Settings, UsersRound, WalletCards, X } from "lucide-react";
+import { Sparkles, Boxes, ChevronRight, History, Home, KeyRound, Layers, ListChecks, MoreHorizontal, NotebookPen, Settings, UsersRound, WalletCards, X } from "lucide-react";
 import type { View } from "./useViewHistory";
+import { noteViews } from "./NotesNavigation";
 
 const tabs = [
   { id: "inicio", label: "Início", icon: Home },
   { id: "producao", label: "Produção", icon: Boxes },
-  { id: "notas", label: "Notas", icon: NotebookPen },
+  { id: "notas", label: "Caderno", icon: NotebookPen },
   { id: "financeiro", label: "Financeiro", icon: WalletCards },
 ] as const;
 const destinations = [
   { id: "ai", label: "Assistente IA", detail: "PSYZON AI", icon: Sparkles },
-  { id: "dtf", label: "Pedidos DTF", detail: "Estampas e impressão", icon: Printer },
   { id: "clientes", label: "Clientes", detail: "Cadastros e saldos", icon: UsersRound },
   { id: "historico", label: "Histórico", detail: "Movimentações da empresa", icon: History },
   { id: "materiais", label: "Materiais", detail: "Compras da produção", icon: Layers },
@@ -24,7 +24,7 @@ const destinations = [
 export default function MobileNavigation({ view, navigate }: { view: View; navigate: (view: View) => void }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const menuActive = !tabs.some(item => item.id === view) && !["materiais", "afazeres", "reposicao", "costureiras"].includes(view);
+  const menuActive = !tabs.some(item => item.id === view) && !noteViews.includes(view);
   useEffect(() => {
     if (open) dialog.current?.showModal();
     else dialog.current?.close();
@@ -39,7 +39,7 @@ export default function MobileNavigation({ view, navigate }: { view: View; navig
   return <>
     <nav className="mobile-nav" aria-label="Navegação principal">
       {tabs.map(({ id, label, icon: Icon }) => {
-        const active = view === id || (id === "notas" && ["materiais", "afazeres", "reposicao", "costureiras"].includes(view));
+        const active = view === id || (id === "notas" && noteViews.includes(view));
         return <button key={id} className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={() => go(id)}><Icon size={22} strokeWidth={1.8} /><span>{label}</span></button>;
       })}
       <button className={menuActive || open ? "active" : ""} aria-label="Mais opções" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><MoreHorizontal size={23} /><span>Mais</span></button>

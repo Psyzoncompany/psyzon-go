@@ -120,7 +120,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PictureInPicture2,
-  Printer,
   Search,
   Settings,
 
@@ -251,7 +250,6 @@ const statusProgress: Record<OrderStatus, number> = {
 const navItems: { id: View; label: string; icon: typeof Home }[] = [
   { id: "inicio", label: "Início", icon: Home },
   { id: "producao", label: "Produção", icon: Boxes },
-  { id: "dtf", label: "DTF", icon: Printer },
   { id: "notas", label: "Caderno", icon: NotebookPen },
   { id: "clientes", label: "Clientes", icon: UsersRound },
   { id: "financeiro", label: "Financeiro", icon: WalletCards },
@@ -260,7 +258,7 @@ const navItems: { id: View; label: string; icon: typeof Home }[] = [
   { id: "mais", label: "Configuração", icon: Settings },
 ];
 const navGroups = [
-  { label: "Operação", items: navItems.filter((item) => ["inicio", "producao", "dtf", "notas", "clientes"].includes(item.id)) },
+  { label: "Operação", items: navItems.filter((item) => ["inicio", "producao", "notas", "clientes"].includes(item.id)) },
   { label: "Gestão", items: navItems.filter((item) => ["financeiro", "historico"].includes(item.id)) },
   { label: "Conta", items: navItems.filter((item) => item.id === "cofre" || item.id === "mais") },
 ];
@@ -2181,7 +2179,7 @@ export default function HomePage() {
           <button className="sidebar-collapse-button" onClick={() => setSidebarCollapsed((current) => !current)} aria-label={sidebarCollapsed ? "Abrir menu lateral" : "Fechar menu lateral"} aria-expanded={!sidebarCollapsed}>{sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button>
         </div>
         <nav>
-          {navGroups.map((group) => <div className="nav-group" key={group.label}><small>{group.label}</small>{group.items.map((item) => <NavButton key={item.id} item={item} active={view === item.id || (["materiais", "afazeres", "reposicao", "costureiras"].includes(view) && item.id === "notas")} onClick={() => setView(item.id)} />)}</div>)}
+          {navGroups.map((group) => <div className="nav-group" key={group.label}><small>{group.label}</small>{group.items.map((item) => <NavButton key={item.id} item={item} active={view === item.id || (noteViews.includes(view) && item.id === "notas")} onClick={() => setView(item.id)} />)}</div>)}
         </nav>
         <div className={`sync-status ${firebaseState}`}><span /><b>{firebaseState === "live" ? "Firebase em tempo real" : firebaseState === "connecting" ? "Conectando…" : "Erro de sincronização"}</b></div>
         <button className="profile" onClick={() => setView("mais")}><span>{initials}</span><span><b>{userName}</b><small>{user.email}</small></span><ChevronRight size={15} /></button>

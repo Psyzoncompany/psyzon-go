@@ -19,6 +19,6 @@ export default function GlassOverview({ userName, orders, tasks, navigate, creat
       { view: "materiais", label: "Materiais", detail: "Organizar compras", icon: Layers },
       { view: "afazeres", label: "Afazeres", detail: "Checklist do dia", icon: ListChecks },
     ].map(({ view, label, detail, icon: Icon }) => <button key={view} onClick={() => navigate(view as View)}><span className="glass-shortcut-icon"><Icon size={21} strokeWidth={1.6} /></span><span><b>{label}</b><small>{detail}</small></span><ArrowUpRight size={15} /></button>)}</div>
-    <button className="glass-notes-link" onClick={() => navigate("notas")}><NotebookPen size={16} /> Abrir Bloco de notas <ArrowUpRight size={14} /></button>
+    <button className="glass-notes-link" onClick={() => navigate("notas")}><NotebookPen size={16} /> Abrir Caderno <ArrowUpRight size={14} /></button>
   </section>;
 }

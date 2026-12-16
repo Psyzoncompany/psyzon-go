@@ -110,9 +110,9 @@ export default function TasksWorkspace({ tasks, customers, connection, today, ba
   }
 
   return <section className="tasks-workspace">
-    <button type="button" className="tasks-back" onClick={back}><ArrowLeft size={17} /> Bloco de notas</button>
+    <button type="button" className="tasks-back" onClick={back}><ArrowLeft size={17} /> Caderno</button>
     <header className="tasks-heading">
-      <div><span className="eyebrow">BLOCO DE NOTAS</span><h1>Afazeres</h1><p>Para criar um tópico, escreva “Corte: separar moldes”.</p></div>
+      <div><span className="eyebrow">CADERNO</span><h1>Afazeres</h1><p>Para criar um tópico, escreva “Corte: separar moldes”.</p></div>
       <button type="button" className="secondary" disabled={!tasks.length} onClick={() => setPrintOpen(true)}><Printer size={17} /> PDF / Imprimir</button>
     </header>
     <section className="tasks-board panel" aria-label="Lista de afazeres">
@@ -164,7 +164,7 @@ function TasksPrint({ pending, completed, today, close, customerNames }: { custo
     }} /><button type="button" className="an-primary" disabled={!selected.length} onClick={() => window.print()}><Printer size={16} /> Imprimir</button></footer>
     {createPortal(<article className="tasks-print-root" aria-hidden="true">
       <header>
-        <div><small>PSYZON GO · BLOCO DE NOTAS</small><h1>Lista de afazeres</h1><p>Checklist de acompanhamento · {issued}</p></div>
+        <div><small>PSYZON GO · CADERNO</small><h1>Lista de afazeres</h1><p>Checklist de acompanhamento · {issued}</p></div>
         <div className="tasks-print-count"><strong>{selected.length}</strong><small>{selected.length === 1 ? "TAREFA" : "TAREFAS"}</small></div>
       </header>
       <table>

@@ -329,7 +329,7 @@ const getMaterials: ToolDefinition = {
 };
 
 const getNotes: ToolDefinition = {
-  declaration: { type: "function", name: "get_notes", description: "Consulta o Bloco de notas por título ou texto. Retorna notas salvas e o andamento de checklists, incluindo notas de pedidos prontos. Exclui a lixeira e registros internos.", parameters: queryParameters },
+  declaration: { type: "function", name: "get_notes", description: "Consulta o Caderno por título ou texto. Retorna notas salvas e o andamento de checklists, incluindo notas de pedidos prontos. Exclui a lixeira e registros internos.", parameters: queryParameters },
   riskLevel: 1, requiredPermission: "read_only", requiresConfirmation: false,
   execute: async ({ identity }, args) => {
     const data = await getProductionData(identity);

@@ -33,7 +33,7 @@ const shortcuts = [
   { view: "materiais", icon: Layers, title: "Materiais" },
   { view: "dtf", icon: Printer, title: "Estampas DTF" },
   { view: "afazeres", icon: ClipboardList, title: "Afazeres" },
-  { view: "notas", icon: NotebookPen, title: "Bloco de notas" },
+  { view: "notas", icon: NotebookPen, title: "Caderno" },
 ] as const;
 const stageLabels = ["Orçamento", "Material", "Produção", "Pronto"];
 const byDeadline = (a: Order, b: Order) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999");

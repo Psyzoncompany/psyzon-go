@@ -100,7 +100,7 @@ export default function Dashboard({
                 className="notes-entry-button"
                 onClick={() => setView("notas")}
               >
-                <NotebookPen size={16} /> Bloco de notas
+                <NotebookPen size={16} /> Caderno
               </button>
             </div>
             <p>

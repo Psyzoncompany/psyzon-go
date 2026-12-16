@@ -252,7 +252,7 @@ const navItems: { id: View; label: string; icon: typeof Home }[] = [
   { id: "inicio", label: "Início", icon: Home },
   { id: "producao", label: "Produção", icon: Boxes },
   { id: "dtf", label: "DTF", icon: Printer },
-  { id: "notas", label: "Bloco de notas", icon: NotebookPen },
+  { id: "notas", label: "Caderno", icon: NotebookPen },
   { id: "clientes", label: "Clientes", icon: UsersRound },
   { id: "financeiro", label: "Financeiro", icon: WalletCards },
   { id: "historico", label: "Histórico", icon: History },
